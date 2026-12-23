@@ -4,14 +4,14 @@ The repository `binst-pilot` contains TypeScript scripts that were used to demon
 
 | Script | Purpose | Contracts | Status |
 |---|---|---|---|
-| `deploy-factory-citrea.ts` | Deploys the factory on Citrea testnet | Current | In use; on branch `wip/2026-10-local-work` |
-| `deploy-process-factory.ts` | Deploys the factory and a sample instance locally | Current | In use; same branch |
+| `deploy-factory-citrea.ts` | Deploys the factory on Citrea testnet | Current | In use |
+| `deploy-process-factory.ts` | Deploys the factory and a sample instance locally | Current | In use |
 | `bitcoin-awareness.ts` | Reads the Bitcoin light client contract and the stages of L2 blocks | Citrea system contracts | In use |
 | `finality-monitor.ts` | Waits until an L2 block is committed or proven | None | In use |
 | `inscribe-binst.ts` | Prints `ord` commands that create inscriptions | None | In use for tests |
 | `demo-flow.ts` | Full sequence: institution, members, definition, instance, steps | Superseded | Historical |
 | `test-protocol.ts` | Reads the contracts deployed on Citrea testnet | Superseded | Historical |
-| `deploy-local.ts` | Local deployment | Superseded | Historical; same branch |
+| `deploy-local.ts` | Local deployment | Superseded | Historical |
 | `taproot-vault.ts` | Builds the spending policy by hand | None | Replaced by the `vault` module of `binst-decoder` |
 | `psbt-transfer.ts` | Prints commands for a transfer under the policy | None | Replaced; the policy is not in use |
 

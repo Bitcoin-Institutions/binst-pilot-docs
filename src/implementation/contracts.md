@@ -2,7 +2,7 @@
 
 *Status: implemented on Citrea testnet, not audited. The contracts have no access control and must not hold value.*
 
-The execution layer consists of two Solidity contracts. Their sources are in [`contracts/process/`](https://github.com/Bitcoin-Institutions/binst-pilot/tree/wip/2026-10-local-work/contracts/process) on the branch `wip/2026-10-local-work` of `binst-pilot`. The `main` branch contains only the superseded contracts.
+The execution layer consists of two Solidity contracts. Their sources are in [`contracts/process/`](https://github.com/Bitcoin-Institutions/binst-pilot/tree/main/contracts/process) in `binst-pilot`. The other contracts in that repository are superseded.
 
 | Contract | Function | Deployment |
 |---|---|---|

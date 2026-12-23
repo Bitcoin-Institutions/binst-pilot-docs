@@ -21,7 +21,7 @@ git clone https://github.com/Bitcoin-Institutions/BINST-protocol
 cd BINST-protocol && cargo test --workspace
 
 # Contracts
-git clone -b wip/2026-10-local-work https://github.com/Bitcoin-Institutions/binst-pilot
+git clone https://github.com/Bitcoin-Institutions/binst-pilot
 cd binst-pilot && npm install && npx hardhat test
 
 # This book

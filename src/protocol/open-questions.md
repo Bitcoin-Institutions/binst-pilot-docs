@@ -15,12 +15,10 @@ The list separates limitations of the pilot, which work would remove, from quest
 | L5 | A rejected step can be executed again and replaces the earlier record in storage | The history must be read from events | P8 |
 | L6 | The decoder supports neither `BINSTProcess` nor the current proof format | Execution cannot be reconstructed from Bitcoin | P8, P9 |
 | L7 | No tool verifies validity proofs | Reliance on a Citrea node | P8 |
-| L8 | The transaction builder on `main` of BINST-protocol orders the parent second | Loss of the institution at reveal fees of 546 sat or more | P3 |
-| L9 | The current contracts are not on the `main` branch of `binst-pilot` | The deployed code is hard to find | None |
-| L10 | The application writes a field, `vault`, that the schema forbids | Bodies created with it fail validation | P4 |
-| L11 | The factory returns unbounded lists | Reading may fail as the lists grow | P5 |
-| L12 | `ln.preimage-reveal` evidence is not bound to an instance | One published preimage verifies the step in every instance of the definition | P8 |
-| L13 | No independent audit | Undetected defects | All |
+| L8 | The application writes a field, `vault`, that the schema forbids | Bodies created with it fail validation | P4 |
+| L9 | The factory returns unbounded lists | Reading may fail as the lists grow | P5 |
+| L10 | `ln.preimage-reveal` evidence is not bound to an instance | One published preimage verifies the step in every instance of the definition | P8 |
+| L11 | No independent audit | Undetected defects | All |
 
 ## Open questions of design
 

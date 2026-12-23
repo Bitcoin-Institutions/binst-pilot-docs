@@ -46,7 +46,7 @@ The Ordinals protocol assigns satoshis from inputs to outputs in order, and the 
 
 The rule on provenance does not require a position, so the first arrangement satisfies it.
 
-> **Known defect.** The builder in `binst-btc` on the `main` branch of BINST-protocol places the parent second. The correction is on branch `wip/2026-10-local-work` (commit `eefbd5b`) and in `binst-next`. The version on `main` must not be used to publish a definition at a fee of 546 sat or more. A reveal of a definition has at least about 300 vB, so this covers every rate of 2 sat/vB and above. That builder also uses the earlier layout, with the admin key in the leaf and a NUMS internal key, so a commit output can be spent only by its reveal script.
+The library `binst-btc` used the second arrangement until October 2026. The current version uses the first, and a test checks it for fee rates from 1 to 50 sat/vB. A copy of the library from before commit `eefbd5b` must not be used to publish a definition: at any rate of 2 sat/vB or more, the institution is lost. The library still uses the earlier layout of the commit, with the admin key in the leaf and a NUMS internal key, so that a commit output can be spent only by its reveal script.
 
 The example in [Provenance](./provenance.md#verification-in-practice) paid a reveal fee of 3,130 sat with the parent first, and the institution was preserved.
 

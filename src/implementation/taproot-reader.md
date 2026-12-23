@@ -5,7 +5,7 @@ The repository [BINST-protocol](https://github.com/Bitcoin-Institutions/BINST-pr
 | Crate | Purpose | Status |
 |---|---|---|
 | `binst-inscription` | Parses envelopes and bodies of BINST inscriptions, versions 0 and 1 | Implemented |
-| `binst-btc` | Builds commit and reveal transactions | Implemented, with a defect in the position of the parent on `main` |
+| `binst-btc` | Builds commit and reveal transactions | Implemented |
 | `binst-evm` | Encodes and decodes contract calls; JSON-RPC client | Implemented for `BINSTProcess` and its factory |
 | `citrea-decoder` | Parses Citrea's data in Bitcoin transactions | Implemented for commitments and aggregates, and for proofs of the former proof system. [Chunks and method identifiers](../bitcoin/citrea-da-format.md#coverage-by-citrea-decoder) are not parsed |
 | `binst-decoder` | Relates state differences to contract fields; compiles spending policies | Implemented for the superseded contracts |
@@ -21,6 +21,7 @@ The web application uses `binst-inscription` and `binst-decoder`. It has its own
 | `binst finality` | Classifies an L2 block or transaction by stage | Citrea RPC |
 | `binst factory` | Lists instances by definition or creator | Citrea RPC |
 | `binst instance` | Shows the state of an instance | Citrea RPC |
+| `binst inscribe` | Creates and broadcasts an institution or another inscription without a parent, on testnet4 or signet | mempool.space |
 | `binst vault` | Derives the single-key address declared in institution bodies | None |
 
 ```bash
@@ -30,7 +31,7 @@ binst instance --address <instance address>
 binst vault --admin <x-only public key>
 ```
 
-Each accepts `--format json`. A command `inscribe`, which creates inscriptions, exists on the branch `wip/2026-10-local-work` only.
+Each accepts `--format json`. `binst inscribe` cannot create verified children: it refuses the option `--parent`, so definitions are published from the web application. It takes the private key as an argument, which other processes on the machine can read, and should be used with throwaway keys only.
 
 ## Use as a dependency
 

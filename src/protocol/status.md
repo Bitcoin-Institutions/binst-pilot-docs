@@ -34,8 +34,8 @@ This page is the reference for every statement about status in the book. Where a
 
 | Component | Status | Network | Evidence |
 |---|---|---|---|
-| `BINSTProcessFactory`, `BINSTProcess` | Implemented | Citrea testnet | Factory at `0x6a1d2adbac8682773ed6700d2118c709c8ce5000`. Sources are on branch [`wip/2026-10-local-work`](https://github.com/Bitcoin-Institutions/binst-pilot/tree/wip/2026-10-local-work) of `binst-pilot`, not on `main` |
-| `Institution`, `ProcessTemplate`, `ProcessInstance`, `BINSTDeployer` | Superseded | Citrea testnet | First-generation contracts, on `main` of `binst-pilot` |
+| `BINSTProcessFactory`, `BINSTProcess` | Implemented | Citrea testnet | Factory at `0x6a1d2adbac8682773ed6700d2118c709c8ce5000`. Sources are in [`binst-pilot`](https://github.com/Bitcoin-Institutions/binst-pilot/tree/main/contracts/process) |
+| `Institution`, `ProcessTemplate`, `ProcessInstance`, `BINSTDeployer` | Superseded | Citrea testnet | First-generation contracts, kept in `binst-pilot` for their tests |
 | Restriction of who may execute a step | Proposed | none | The deployed contract has no access control |
 | Verification of step evidence by a contract | Proposed | none | [Step Types and Evidence](./step-catalog.md) |
 | Migration of an instance to another L2 | Proposed | none | Two unused fields and one unused event in `BINSTProcess` |
@@ -56,7 +56,7 @@ This page is the reference for every statement about status in the book. Where a
 | Web application ([binst-next](https://github.com/Bitcoin-Institutions/binst-next)) | Implemented for reading; writing with a browser wallet is experimental | 294 unit tests, last recorded run 16 December 2026 |
 | First web application | Superseded | Private repository |
 | `binst-inscription` (envelope and body parser) | Implemented | Unit tests |
-| `binst-btc` (transaction builder) | Implemented, with a known defect on `main` | [Commit and Reveal](../bitcoin/mempool-consolidation.md#position-of-the-parent) |
+| `binst-btc` (transaction builder) | Implemented | Unit tests, including the [position of the parent](../bitcoin/mempool-consolidation.md#position-of-the-parent) |
 | `citrea-decoder` (Citrea data on Bitcoin) | Implemented for the RISC Zero proof format | Citrea replaced that format in November 2026. See [L2 Data on Bitcoin](../bitcoin/batch-proofs.md#change-of-proof-system-november-2026) |
 | `binst-decoder` (L2 state differences to contract fields) | Implemented for the superseded contracts only | It has no storage layout for `BINSTProcess` |
 | Verification of validity proofs | Not implemented | The decoder extracts a proof's public output; it does not check the proof |

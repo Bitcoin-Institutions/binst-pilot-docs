@@ -1,15 +1,14 @@
 # Tests
 
-This page states how many tests exist, what they cover and what they do not. Counts were obtained from the source on 23 December 2026. The suites were not executed for this edition; where a recorded run exists, it is cited.
+This page states how many tests exist, what they cover and what they do not. Counts were obtained from the source on 23 December 2026. The suites of `BINST-protocol` and `binst-pilot` were run on that day. For `binst-next` the last recorded run is cited.
 
 ## Counts
 
 | Repository | Branch | Tests | Not run by default | Last recorded run |
 |---|---|---|---|---|
 | `binst-next` | `main` (`1d90552`) | 296 | 2 | 294 passed, 16 December 2026 |
-| `BINST-protocol` | `main` (`637497e`) | 120 | 4 | Not recorded for this commit |
-| `binst-pilot` | `main` (`201a69f`) | 14 | 0 | Not recorded |
-| `binst-pilot` | `wip/2026-10-local-work` (`fc8b110`) | 24 | 0 | 24 passed on a substitute for Hardhat, 23 December 2026 |
+| `BINST-protocol` | `main` (`fd336bc`) | 126 | 4 | 122 passed, 23 December 2026 |
+| `binst-pilot` | `main` (`9f15859`) | 24 | 0 | 24 passed, 23 December 2026, on Hardhat's simulated network with the compiler taken from the npm package `solc` 0.8.24 |
 
 The tests that are not run by default require a network or a local Bitcoin node.
 
@@ -21,8 +20,8 @@ The tests that are not run by default require a network or a local Bitcoin node.
 | `binst-evm` | 22 | Encoding of calls. Four tests query Citrea testnet |
 | `binst-inscription` | 21 | Envelopes, bodies, and validation of examples against the schema |
 | `citrea-decoder` | 7 | Payloads. One uses a commitment from testnet4 |
-| `binst-btc` | 6 | Transaction construction |
-| `citrea-scanner` | 5 | Responses of the Citrea RPC |
+| `binst-btc` | 9 | Transaction construction, including the position of the parent |
+| `citrea-scanner` | 8 | Responses of the Citrea RPC; argument checks of `binst inscribe` |
 
 ## Contract tests
 
