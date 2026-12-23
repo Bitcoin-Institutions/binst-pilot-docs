@@ -1,63 +1,51 @@
 # Discovery
 
-How to find and verify BINST entities — from casual browsing to full trustless verification.
+This page describes how a reader finds BINST records, starting from different information, and what the reader must trust in each case.
 
-## Who Needs What
+## From an inscription ID
 
-| What you want to know | Where to look | Full node needed? |
-|---|---|---|
-| Does institution X exist? | Ordinals explorer | ❌ No |
-| Who is the admin? | Inscription UTXO owner | ❌ No |
-| Am I a member? | Rune balance in wallet | ❌ No |
-| Who are all members? | Rune indexer query | ❌ No |
-| What processes exist? | Child inscriptions | ❌ No |
-| What step is instance Y on? | L2 RPC (Citrea) | ❌ No |
-| Is institution X anchored? | Inscription exists + L2 instances reference it | ❌ No |
-| Was step execution valid? | ZK batch proof decode | ✅ Yes |
-| Full trustless verification? | binst-protocol CLI | ✅ Yes |
-| Which L2 is processing? | Inscription metadata | ❌ No |
-| Is this person a member? (cross-chain) | Rune balance via indexer | ❌ No |
-| Did step X complete? (cross-chain) | Bitcoin DA batch proof | ✅ Yes |
+1. Obtain the inscription's content, and check that the metaprotocol is `binst` and the body is valid.
+2. Obtain the output that carries it. Its address is the holder.
+3. For a definition, check its [provenance](./provenance.md).
 
-## Two Tiers
+This is the most reliable starting point, because the ID identifies one record. An institution should publish its ID through a channel that its readers already trust.
 
-```text
-Tier 1 (standard tooling):  Ordinals explorer + Rune wallet
-  → identity, ownership, membership — no full node needed
+## From an institution to its definitions
 
-Tier 2 (L2 RPC):  Citrea RPC + citrea-scanner --discover
-  → process state, step execution, BINST contract discovery — no full node needed
+An `ord` server answers this question directly, since it indexes children. The service used by default in the application does not, so the application searches the addresses at which children are expected. See [Provenance](./provenance.md#completeness) for the resulting limitation.
 
-Tier 3 (verification):  Bitcoin full node + binst-protocol CLI
-  → ZK proof verification, state diff decoding — trustless
-```
+## From a definition to its instances
 
-**Basic discovery requires no custom software and no full node.** Standard Ordinals and Rune tooling covers identity, ownership, membership, and provenance. Tier 2 adds on-chain contract discovery via Citrea RPC. The full node is only needed for the strongest verification tier.
-
-### Auto-discovery with `--discover`
-
-The `citrea-scanner` CLI can automatically crawl the factory contract to find
-all BINST process instances registered on-chain:
+The factory contract returns the instances created for an inscription ID:
 
 ```bash
-cargo run --bin citrea-scanner -- \
-  --citrea-rpc https://rpc.testnet.citrea.xyz \
-  --discover \
-  --factory 0x6a1d2adbac8682773ed6700d2118c709c8ce5000 \
-  --block 127848
+binst factory --template <inscription id>
+binst instance --address <instance address>
 ```
 
-Discovery chain:
-1. `factory.getInstanceCount()` → total number of instances
-2. `factory.allInstances(i)` → instance address by index
-3. `factory.getTemplateInstances(inscriptionId)` → instances for a specific L1 template
-4. `factory.getUserInstances(address)` → instances created by a specific user
+The list contains every instance that *cites* the definition. Its entries must be compared with the definition and are not evidence of participation by the institution. Instances created by another factory, or without one, are not listed.
 
-All discovered addresses are merged into the BINST registry, which pre-computes
-storage slot hashes for matching against state diffs in ZK batch proofs.
+## From a name
 
-Matched state diff values are automatically decoded into human-readable form —
-addresses, integers, booleans, short Solidity strings, and packed `StepState`
-structs. See [Decoding Procedure § Human-Readable Value Decoding](./decoding-procedure.md#8-human-readable-value-decoding).
+Names are not unique, and searching by name can return an impostor. A search is suitable for exploration and not for verification.
 
-Critically: **none of this depends on any specific L2 being online.**
+## By scanning
+
+The metaprotocol field allows an indexer to list every BINST inscription. A complete list requires an index of all inscriptions.
+
+## Trust in each source
+
+| Source | Used for | The source can | Alternative |
+|---|---|---|---|
+| Inscription indexer (default: UniSat) | Content, holder, parents | Omit or misreport records | `ord` with an own Bitcoin node |
+| Citrea RPC (default: Citrea's public endpoint) | Instances, state, stages | Omit or misreport state | Own Citrea full node |
+| Block explorer API (default: mempool.space) | Unspent outputs, broadcast | Omit outputs, delay a broadcast | Own esplora or mempool instance |
+| Nostr relays | Roles | Withhold events | Several relays; own relay |
+
+The application accepts the reader's own servers for the first three under *Settings*. The `ord` and esplora alternatives have been exercised on regtest.
+
+## What cannot be discovered
+
+- That no other definition exists, when a default indexer is used.
+- That a role has not been revoked, if every queried relay withholds the revocation.
+- The person or organisation behind a key.

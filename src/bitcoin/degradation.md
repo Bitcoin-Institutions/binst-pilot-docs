@@ -1,39 +1,42 @@
-# Graceful Degradation
+# Loss and Recovery
 
-The protocol degrades hierarchically — the closer to Bitcoin you lose, the harder the recovery.
+This page considers the loss of each element on which an institution depends. It distinguishes what is possible in the pilot from what the [specified policy](./taproot-vault.md) would add.
 
-## Losing the L2 (Graceful)
+## Loss of the L2
 
-If Citrea goes down or the user wants to switch L2:
+| | |
+|---|---|
+| Unaffected | Institution, definitions, control, roles |
+| Lost | The ability to continue existing instances. Their history, unless a node retained it or it is reconstructed from Citrea's data on Bitcoin |
+| Recovery | New instances on another EVM network after deploying the contracts there. Existing instances are not transferable |
 
-1. Inscription **data** is permanent and readable on Bitcoin forever
-2. Membership Runes **continue to function** on Bitcoin L1
-3. Admin **creates new process instances** on another L2
-4. New instances reference the **same inscription ID** via `templateInscriptionId`
-5. Institution continues with full identity and membership intact
+## Loss of the holder's key
 
-## Losing the Inscription UTXO (Serious)
+| | |
+|---|---|
+| Unaffected | All existing records. Existing instances continue |
+| Lost | The ability to publish definitions, transfer the institution or designate an issuer key |
+| Recovery in the pilot | None |
+| Recovery with the policy | Two committee members move the institution to a new key |
 
-If the admin accidentally spends the inscription UTXO despite vault protection:
+An institution whose key is lost can be succeeded by a new inscription. A new inscription cannot be made a verified child of the old one, because that requires spending the old output. The succession must be asserted by other means, and readers must decide whether to accept it. Earlier editions proposed "re-inscribing as a child of the original" as a recovery from this case. That is not possible.
 
-1. Inscription **data** is permanent and readable forever
-2. L2 process instances **continue to function** short-term
-3. Admin **re-inscribes** a recovery record (child of original)
-4. New L2 instances reference the **new inscription ID**
-5. Original provenance chain is **preserved**
+## Theft of the holder's key
 
-The vault script exists specifically to make this scenario extremely unlikely.
+The thief can do whatever the holder can. If the holder still controls the output, transferring it to a new key at a higher fee than the thief's transaction may succeed. After a confirmed theft there is no recovery in the pilot.
 
-## Losing the Bitcoin Key (Catastrophic)
+With the policy, the committee can act at any time and the admin path only when the output is a day old. The committee has an advantage only if it learns of the theft before the output matures.
 
-1. Committee (Leaf 1, 2-of-3 multisig) **recovers the inscription** to a new key's vault
-2. Admin **creates new L2 process instances** from the new key
-3. This is the hardest recovery — the committee backstop is the last resort
+## Accidental spend
 
-## The Hierarchy
+| Destination of the satoshi | Recovery |
+|---|---|
+| Another address of the holder | Identify the output with an Ordinals index and move it to a dedicated output |
+| A third party | With that party's cooperation only |
+| The transaction fee | The satoshi belongs to the miner. In practice it is not recoverable |
 
-```text
-L2 down              → create instances elsewhere, identity survives on Bitcoin
-Inscription UTXO lost → re-inscribe + new L2 instances (harder, but recoverable)
-Bitcoin key lost      → committee recovery (hardest, requires multi-sig)
-```
+In each case the institution's records remain readable, and control follows the satoshi.
+
+## Loss of access to an indexer or relay
+
+Neither affects the records. Another indexer, or an own `ord` server, recovers the first. Role events can be published again to other relays from any copy, since they are signed.

@@ -1,55 +1,56 @@
-# Architecture
+# System Model
 
-The architecture is built on a **three-layer sovereignty model** following a
-**"Thin L2, Fat L1"** philosophy: Bitcoin is the authoritative identity and
-definition layer; the L2 is a minimal execution delegate.
+## Design principle
+
+The design keeps identity and definitions on Bitcoin and only execution state on the L2. The reason is the difference in lifetime between the two: an institution and its procedures are written rarely and must outlast the software that uses them, whereas execution produces many small updates and depends on programmable contracts.
+
+A consequence is that the L2 holds no contract that represents an institution or a definition. Each instance cites the inscription ID of its definition, and the definition cites its institution.
+
+## Components
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│              BITCOIN L1 (Authority)                          │
-│                                                             │
-│  Ordinals Inscriptions ──── Institutional Identity          │
-│  Runes Tokens ───────────── Membership & Roles              │
-│  Tapscript Vault ────────── UTXO Safety Layer               │
-│  BTC Key ────────────────── Root of All Authority           │
-└──────────────────────────┬──────────────────────────────────┘
-                           │ anchors
-┌──────────────────────────▼──────────────────────────────────┐
-│           L2 PROCESSING LAYER (Delegate)                     │
-│           Currently: Citrea (Chain 5115)                     │
-│                                                             │
-│  BINSTProcessFactory ─── Thin factory (1 per chain)         │
-│  BINSTProcess ────────── Self-contained instance with       │
-│                          embedded steps + L1 inscription    │
-│                          anchor (templateInscriptionId)     │
-│                                                             │
-│  No institution or template contracts on L2 — those live    │
-│  on Bitcoin as inscriptions. L2 only holds execution state. │
-│                                                             │
-│  Execution state verified trustlessly via Bitcoin DA proofs  │
-└──────────────────────────┬──────────────────────────────────┘
-                           │ verified by
-┌──────────────────────────▼──────────────────────────────────┐
-│         VERIFICATION LAYER                                   │
-│                                                             │
-│  BitVM2 ─────── Trust-minimized bridge verification         │
-│                 (operational on Citrea via Clementine)       │
-│  ZK Proofs ──── Batch proofs of L2 state transitions        │
-│                 inscribed on Bitcoin (Groth16/RISC Zero)     │
-│  Covenants ──── Future: native BTC spending constraints     │
-│  SNARK ──────── Future: ZK proof verification in Script     │
-└─────────────────────────────────────────────────────────────┘
+                         BITCOIN (testnet4)
+  ┌──────────────────────────────────────────────────────────────┐
+  │  Institution inscription ◄── parent-child ── Process         │
+  │  held in one output                          definition      │
+  │  (holder = spender)                          inscription     │
+  │                                                   ▲          │
+  │  Citrea commitments and batch proofs              │ cited    │
+  │  (data only, not checked by Bitcoin)              │ by ID    │
+  └───────▲───────────────────────────────────────────┼──────────┘
+          │ published by Citrea                       │
+  ┌───────┴───────────────────────────────────────────┴──────────┐
+  │                    L2: Citrea testnet (5115)                 │
+  │  BINSTProcessFactory ── creates ──► BINSTProcess (instance)  │
+  │                                     steps, current index,    │
+  │                                     record of each step      │
+  └──────────────────────────────────────────────────────────────┘
+
+  Off-chain statements: roles as Nostr events, bound to the holder
+  by a BIP-322 signature
 ```
 
-Each layer serves a distinct purpose:
+| Component | Holds | Written by | Read by |
+|---|---|---|---|
+| Institution inscription | Name, declared admin key, description | Whoever creates the institution | Any Ordinals indexer |
+| Definition inscription | Ordered steps | The holder at that time | Any Ordinals indexer |
+| `BINSTProcess` | Copy of the steps, current index, one record per step | Any L2 address | Any L2 node |
+| Citrea data on Bitcoin | Block commitments, proofs, state differences | Citrea's sequencer and prover | Citrea nodes; in part, `citrea-decoder` |
+| Role events | Role definitions, awards, revocations | The bound issuer key | Any client that queries the relays |
 
-- **Bitcoin L1** — permanent identity (inscriptions), membership (Runes), and the root of authority
-- **L2 Processing** — minimal execution delegate; only holds step-by-step process state, not identity
-- **Verification** — trust-minimized verification between L2 and Bitcoin (BitVM2 operational on Citrea; ZK batch proofs inscribed on Bitcoin)
+## Relations that are checked, and relations that are not
 
-> **Thin L2 principle:** The L2 has no institution or template contracts.
-> Those concepts live entirely on Bitcoin as inscriptions. Each
-> `BINSTProcess` instance carries a `templateInscriptionId` that anchors
-> it back to Bitcoin L1 — the L2 is a pure execution engine.
+The arrows in the diagram differ in strength.
 
-> **Pilot scope note:** Cross-chain identity mirroring via LayerZero V2 is an architectural plan (Phase 3) — not implemented in the current pilot. The pilot runs on a single L2 (Citrea). See [Cross-Chain Synchronization](./cross-chain.md) for the design.
+1. **Definition to institution.** Checked. The reveal of the definition must have spent the institution's output, which requires the holder's signature. See [Provenance](../bitcoin/provenance.md).
+2. **Instance to definition.** Not checked. `createInstance` accepts any string as the inscription ID and any list of steps. A reader can compare the steps stored in the instance with those in the inscription. The application does not yet make this comparison.
+3. **Instance to institution.** Not checked. The `creator` of an instance is an L2 address with no proven relation to the institution. An instance that cites a definition is a claim by its creator.
+4. **Actor to role.** Not checked. Each step record stores the L2 address that executed it, and no more.
+
+Relations 2 to 4 are the subject of property P7, authorised execution, which the pilot does not meet.
+
+## Further reading
+
+- [Layers](./three-layers.md) states what each layer guarantees.
+- [Threat Model and Assumptions](./threat-model.md) lists adversaries and assumptions.
+- [Control of an Institution](./authority-model.md) defines what a holder can do.

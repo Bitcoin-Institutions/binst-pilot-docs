@@ -1,47 +1,49 @@
-# Cost Analysis
+# Transaction Sizes and Cost
 
-Approximate costs for BINST operations at 10 sat/vB fee rate.
+Cost on Bitcoin is the product of a transaction's virtual size and the fee rate. This page gives sizes, which are stable, and derives costs in satoshi for several rates. It gives no figures in national currencies, because they would be outdated on publication.
 
-| Operation | Mechanism | Approx. cost |
-|---|---|---|
-| Create institution | Ordinal inscription (~500B text) | ~$2–5 |
-| Create process template | Child inscription (~300B) | ~$1–3 |
-| Record step execution | Child inscription (~200B) | ~$0.50–2 |
-| Etch membership Rune | Runestone in OP_RETURN | ~$1–3 |
-| Mint membership for 1 user | Runestone transaction | ~$0.50–1 |
-| Transfer institution admin | Send UTXO (standard tx) | ~$0.30–1 |
-| **Total: institution + template + 10 members** | | **~$15–30** |
+## Assumptions
 
-Testnet4 is free during development. Mainnet costs scale with fee rates but remain reasonable for institutional operations that happen infrequently.
+- One Taproot input funds the commit, and there is a change output.
+- The parent, where there is one, is held in a Taproot output spent by the key path.
+- Signatures are 64 bytes long, with the default signature hash type.
 
-## Locked Sats at Scale
+## Sizes
 
-Each entity UTXO locks 546 sats (the dust limit). These sats are not
-burned — they are recoverable when the vault UTXO is spent (admin
-transfer, reinscription, etc.).
+| Transaction | Virtual size (vB) |
+|---|---|
+| Commit | 154 |
+| Each further commit input | 57.5 |
+| Reveal of an institution, body of 200 bytes | 188 |
+| Reveal of an institution, body of 300 bytes | 213 |
+| Reveal of a definition, body of 300 bytes | 322 |
+| Reveal of a definition, body of 500 bytes | 372 |
+| Reveal of a definition, body of 1,000 bytes | 498 |
 
-| Scale | Sats locked | BTC locked | At $100K/BTC |
-|---|---|---|---|
-| 1 institution | 546 | 0.00000546 | $0.55 |
-| 100 institutions | 54,600 | 0.00054600 | $54.60 |
-| 10,000 institutions | 5,460,000 | 0.05460000 | $5,460 |
+Beyond the fixed part, a body adds about one quarter of a virtual byte per byte.
 
-Transaction fees (commit + reveal) dwarf the dust padding by 5–10×.
-The real cost optimization target is batching and fee rate timing, not
-the locked sats.
+As a check, two transactions on testnet4 can be compared. The institution in [`8c511a20…`](https://mempool.space/testnet4/tx/8c511a203232ace2bf5c643a29b329720da1d840a01a94b0dc7cc3ae65c6145d) has a reveal of 871 weight units, or 218 vB. The definition in [`0972cfb9…`](https://mempool.space/testnet4/tx/0972cfb969c1b17f80ab29352f3dbd331c5e82962b2e1b53f3deab1f95a23c4d) has a reveal of 1,252 weight units, or 313 vB. Both agree with the table for bodies of about 300 bytes.
 
-## Future Optimization: Batching
+## Cost
 
-Bitcoin-side operations (inscribe + etch + distribute runes) can be grouped into fewer transactions:
+Total for commit and reveal, in satoshi, excluding the 546 sat placed in the new output:
 
-```text
-Single Bitcoin TX:
-  Input:  admin's UTXO (from taproot vault)
-  Output 0: inscription envelope (institution identity)
-  Output 1: rune etch (INSTITUTION•MEMBER)
-  Output 2: rune transfer to member_1
-  Output 3: rune transfer to member_2
-  Output 4: change back to vault
-```
+| Record | Size (vB) | 1 sat/vB | 5 sat/vB | 20 sat/vB | 100 sat/vB |
+|---|---|---|---|---|---|
+| Institution, 300-byte body | 367 | 367 | 1,835 | 7,340 | 36,700 |
+| Definition, 500-byte body | 526 | 526 | 2,630 | 10,520 | 52,600 |
+| Definition, 1,000-byte body | 652 | 652 | 3,260 | 13,040 | 65,200 |
 
-This is planned for Phase 3 — a BINST-aware transaction builder that composes Bitcoin-side operations into minimal transactions.
+A transfer of an institution with a separate fee input is a transaction of two inputs and two outputs, about 212 vB.
+
+## Amounts held in outputs
+
+Each inscription holds 546 sat. The amount is not spent and is returned when the output is used, although recovering it costs more than its value at all but the lowest rates.
+
+## Cost on the L2
+
+Creating an instance and executing a step are L2 transactions. Their fee has a part for execution and a part for Citrea's cost of publishing state differences to Bitcoin. The text of every step name, and the string passed as evidence, is stored in contract storage, so both should be short. No measurements have been published for the pilot contracts.
+
+## Reducing cost
+
+The protocol permits several definitions to be published in one reveal, each as an envelope in its own input, which would save outputs and overhead. The application does not implement this.

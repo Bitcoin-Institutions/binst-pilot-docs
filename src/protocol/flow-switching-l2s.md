@@ -1,54 +1,28 @@
-# Switching L2s
+# Changing the Execution Layer
 
-One of BINST's core properties: the L2 is replaceable. Here's how migration works.
+*Status: identity and definitions do not depend on the L2. Migration of an instance is proposed and not implemented.*
 
-## Flow
+## What is independent of the L2
 
-```text
-1. Admin decides to move from Citrea to another L2 (e.g., BOB)
+Institutions, definitions, control and provenance are recorded on Bitcoin and contain no required reference to an L2. Roles are signed for the inscription ID. If Citrea ceased to operate, all of these would remain readable and usable.
 
-2. BINSTProcess instance carries full state:
-   → templateInscriptionId (L1 anchor — same on any chain)
-   → steps[] (embedded at creation, no external dependency)
-   → currentStepIndex + stepStates[] (current execution state)
-   → creator address
+A new L2 can be adopted for *new* instances by deploying the factory there. Instances on both networks may cite the same definition. The contracts require an EVM. A network without one would need another implementation.
 
-3. Migration via LayerZero (Phase 65 — future):
-   → _lzSend() on source chain carries the full state
-   → Destination chain deploys new BINSTProcess with that state
-   → sourceChainId + sourceAddress fields link back to origin
+## What is not
 
-4. The Bitcoin-layer identity is unchanged:
-   → same inscription, same UTXO, same admin key
-   → same membership Rune, same member balances
-   → provenance chain is intact
+The state of an instance is held by its contract. If the L2 is unavailable:
 
-5. The old L2 instance becomes historical — its batch proofs
-   remain on Bitcoin as a permanent record of past operations
+- the instance cannot continue;
+- its history can be read only from a node that retained it, or reconstructed from the state differences that Citrea published on Bitcoin. The reconstruction is possible in principle. The BINST decoder does not support the current contract, so it is not possible with existing BINST tools.
 
-6. The new L2 instance continues execution from where it left off
-```
+## Why migration is not a matter of copying state
 
-## What Survives
+`BINSTProcess` contains the fields `sourceChainId` and `sourceAddress` and an event `ProcessMigrated`. No function uses them. A migration would have to satisfy three conditions:
 
-| Element | After migration |
-|---|---|
-| Inscription ID | ✅ Unchanged — same identity on Bitcoin |
-| Admin key | ✅ Unchanged — same UTXO, same authority |
-| Membership Runes | ✅ Unchanged — live on Bitcoin, not on any L2 |
-| Provenance chain | ✅ Unchanged — parent/child inscriptions intact |
-| Old L2 state | ✅ Preserved — batch proofs on Bitcoin are permanent |
-| New L2 instance | 🆕 Deployed with full state, same `templateInscriptionId` |
+1. **Exclusivity.** After the state is copied, the source must accept no further step. Otherwise the same step can be executed twice with different outcomes.
+2. **Authenticity.** The destination must be able to verify that the state it receives is that of the source.
+3. **Finality.** If the source chain reorganises after the hand-over, its lock may disappear while the copy persists.
 
-## Why This Works
+The first condition requires a change to the contract, since the deployed one cannot be locked. Instances already created cannot be migrated safely.
 
-The Bitcoin key is the root of authority, not the L2 contract address.
-The inscription is the institution's identity, not the Solidity code.
-When you move L2s, you're changing the **processing engine**, not the
-institution itself.
-
-Because `BINSTProcess` instances are **self-contained** (embedded step
-definitions, no dependency on external L2 contracts), migration is a
-single message. The destination chain doesn't need a pre-deployed
-factory, institution, or template — it just deploys a new `BINSTProcess`
-pre-loaded with the migrated state.
+[State Across Several L2s](./cross-chain.md) describes the design under consideration.

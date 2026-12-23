@@ -1,43 +1,47 @@
 # Contributing
 
-BINST is an open-source project under the
-[Bitcoin-Institutions](https://github.com/Bitcoin-Institutions) organization.
+The project is developed in public repositories of the [Bitcoin-Institutions](https://github.com/Bitcoin-Institutions) organisation.
 
-## Repository
+## Where contributions are needed
 
-- **Pilot:** [github.com/Bitcoin-Institutions/binst-pilot](https://github.com/Bitcoin-Institutions/binst-pilot)
-- **Documentation:** [github.com/Bitcoin-Institutions/binst-pilot-docs](https://github.com/Bitcoin-Institutions/binst-pilot-docs)
+The [list of limitations](./protocol/open-questions.md) is the best starting point. The items with the greatest effect on what the protocol can claim are:
 
-## Areas of contribution
+| Item | Repository | Skills |
+|---|---|---|
+| Access control for execution | `binst-pilot` | Solidity, BIP-322 |
+| Comparison of an instance's steps with the definition | `binst-next` | Rust |
+| Decoding of `BINSTProcess` and of current Citrea proofs | `BINST-protocol` | Rust |
+| Independent review of contracts and transaction construction | All | Security |
 
-| Area | Stack | Description |
-|------|-------|-------------|
-| Smart contracts | Solidity 0.8.24, Hardhat 3 | Extend or improve the four core contracts |
-| BINST Protocol | Rust, `no_std` | Improve Bitcoin transaction parsing, add crates |
-| Scripts & tooling | TypeScript, Viem | New protocol demonstrations, CLI tools |
-| Inscription tooling | Rust, `ord` | Improve `binst` metaprotocol parsing and indexing |
-| Webapp | Rust, WASM, Trunk | Improve the pilot web UI |
-| Documentation | Markdown, mdbook | Improve or translate this book |
-| Testing | TypeScript, Rust | Expand test coverage across all layers |
-
-## Development setup
+## Preparing the environment
 
 ```bash
-# Clone the pilot
-git clone https://github.com/Bitcoin-Institutions/binst-pilot.git
-cd binst-pilot
+# Protocol crates
+git clone https://github.com/Bitcoin-Institutions/BINST-protocol
+cd BINST-protocol && cargo test --workspace
 
-# Solidity
-npm install
-npx hardhat compile
-npx hardhat test
+# Contracts
+git clone -b wip/2026-10-local-work https://github.com/Bitcoin-Institutions/binst-pilot
+cd binst-pilot && npm install && npx hardhat test
 
-# Rust
-cd binst-protocol
-cargo build
-cargo test
+# This book
+git clone https://github.com/Bitcoin-Institutions/binst-pilot-docs
+cd binst-pilot-docs && mdbook serve
 ```
 
-## License
+## Conventions for the documentation
 
-MIT — see [LICENSE](https://github.com/Bitcoin-Institutions/binst-pilot/blob/main/LICENSE).
+1. A capability is described with a word from [Status of the Components](./protocol/status.md#status-words).
+2. A guarantee is stated together with what enforces it and what it assumes.
+3. A statement about an external system has a source and a date.
+4. Page addresses are kept when a page is renamed.
+
+A change to the code that alters a status should be accompanied by a change to the status page.
+
+## Reporting a vulnerability
+
+The repositories do not yet define a private channel for reports. Until one is published, do not describe an exploitable defect in a public issue. Contact the maintainers first.
+
+## Licence
+
+The source code is published under the MIT licence. See the `LICENSE` file in each repository.

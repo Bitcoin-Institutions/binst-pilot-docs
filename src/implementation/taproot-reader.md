@@ -1,124 +1,54 @@
-# BINST Protocol (Rust)
+# Protocol Crates (Rust)
 
-The Rust protocol crates live in a **standalone repository**:
-[github.com/Bitcoin-Institutions/BINST-protocol](https://github.com/Bitcoin-Institutions/BINST-protocol)
+The repository [BINST-protocol](https://github.com/Bitcoin-Institutions/BINST-protocol) is a Cargo workspace of six crates, with the JSON Schema of the metaprotocol. It replaced the directory `taproot-reader` of `binst-pilot`, after which this page's address is named.
 
-This separation means any project — CLI tooling, WASM webapp, future
-mobile app — can depend on the protocol crates via a single git
-dependency, with a local `[patch]` override for development.
+| Crate | Purpose | Status |
+|---|---|---|
+| `binst-inscription` | Parses envelopes and bodies of BINST inscriptions, versions 0 and 1 | Implemented |
+| `binst-btc` | Builds commit and reveal transactions | Implemented, with a defect in the position of the parent on `main` |
+| `binst-evm` | Encodes and decodes contract calls; JSON-RPC client | Implemented for `BINSTProcess` and its factory |
+| `citrea-decoder` | Parses Citrea's data in Bitcoin transactions | Implemented for commitments, and for proofs of the former proof system |
+| `binst-decoder` | Relates state differences to contract fields; compiles spending policies | Implemented for the superseded contracts |
+| `citrea-scanner` (directory `cli`) | Command-line tool `binst` | Implemented |
 
-## Repository structure
+The library crates can be built for WebAssembly and are used by the web application. No crate verifies a validity proof, and none verifies the signatures on Citrea's payloads.
 
-```text
-binst-protocol/          ← standalone Cargo workspace
-  Cargo.toml             ← workspace root (resolver = "2")
-  crates/
-    citrea-decoder/      ← Citrea DA inscription parser (no_std, WASM-ready)
-    binst-decoder/       ← Storage slots → protocol entities + miniscript vault
-    binst-inscription/   ← Ordinals envelope parser for binst metaprotocol
-    cli/                 ← citrea-scanner binary (Bitcoin Core RPC + Citrea RPC)
-  schema/                ← JSON schema for binst metaprotocol entities
-  BITCOIN-IDENTITY.md
-  DECODING.md
-  conceptual.md
+## Command-line tool
+
+| Command | Function | Source of data |
+|---|---|---|
+| `binst scan` | Finds Citrea's data in Bitcoin blocks, or obtains proof outputs from a Citrea node | Bitcoin Core or Citrea RPC |
+| `binst finality` | Classifies an L2 block or transaction by stage | Citrea RPC |
+| `binst factory` | Lists instances by definition or creator | Citrea RPC |
+| `binst instance` | Shows the state of an instance | Citrea RPC |
+| `binst vault` | Derives the single-key address declared in institution bodies | None |
+
+```bash
+binst finality --tx <L2 transaction hash>
+binst factory --template <inscription id>
+binst instance --address <instance address>
+binst vault --admin <x-only public key>
 ```
 
-Previously these crates lived inside `binst-pilot/taproot-reader/`.
-They were extracted into their own repository to be reusable as a
-dependency of the WASM webapp and any future project.
+Each accepts `--format json`. A command `inscribe`, which creates inscriptions, exists on the branch `wip/2026-10-local-work` only.
 
-## Using the crates
-
-### In a project (git dependency)
+## Use as a dependency
 
 ```toml
 [dependencies]
 binst-inscription = { git = "https://github.com/Bitcoin-Institutions/BINST-protocol.git" }
-binst-decoder     = { git = "https://github.com/Bitcoin-Institutions/BINST-protocol.git",
-                      default-features = false, features = ["wasm"] }
+binst-decoder = { git = "https://github.com/Bitcoin-Institutions/BINST-protocol.git",
+                  default-features = false, features = ["wasm"] }
 ```
 
-### Local development override ([patch])
+The crates are not published on crates.io and have no released version. A dependent project should fix a commit with `rev`.
 
-```toml
-[patch."https://github.com/Bitcoin-Institutions/BINST-protocol.git"]
-binst-inscription = { path = "../../binst-protocol/crates/binst-inscription" }
-binst-decoder     = { path = "../../binst-protocol/crates/binst-decoder" }
-citrea-decoder    = { path = "../../binst-protocol/crates/citrea-decoder" }
-```
+## Notes on `binst-decoder`
 
-The `[patch]` block redirects git deps to the local checkout so you
-can iterate on protocol crates and the webapp simultaneously without
-pushing. Remove or comment it out when testing against the published repo.
+**State differences.** The decoder computes the hashes of known storage slots and compares them with the keys of a state difference. The method and its coverage are described in [Decoding Procedure](../bitcoin/decoding-procedure.md#from-a-state-difference-to-a-contract-field).
 
-## `citrea-decoder`
+**Spending policies.** The module `vault` compiles the policy in [Spending Policies for the Inscription](../bitcoin/taproot-vault.md) with the `miniscript` crate. It derives addresses and descriptors, and does not create transactions.
 
-Parses Citrea DA inscriptions from raw tapscript witness data. Handles
-all five `DataOnDa` variants, pushdata chunking, and wtxid prefix
-filtering. Also decodes batch proof output (Brotli decompression,
-journal extraction, state diff parsing).
+## Tests
 
-- `no_std` compatible, WASM-ready
-- 7 tests
-
-## `binst-decoder`
-
-Maps L2 storage slot diffs to BINST entities. Given a state diff from
-a batch proof, reconstructs `InstitutionState`, `ProcessTemplateState`,
-etc. Parses Citrea JMT keys and builds forward-hash lookup tables for
-matching state diff entries to known BINST contracts.
-
-- Computes Solidity storage slot positions (keccak256-based)
-- JMT key parsing: `E/s/` (storage), `E/H/` (headers), `E/a/` (accounts)
-- Forward-hash lookup: SHA-256 precomputation of all known (address, slot) pairs
-- **Human-readable value decoding** (`value` module): decodes raw Citrea
-  LE storage values to addresses, uints, bools, Solidity strings, and
-  packed `StepState` structs
-- Key discovery: Citrea stores EVM slot values in little-endian word
-  order (entire 32-byte word byte-reversed vs. standard Solidity ABI)
-- Carries `BitcoinIdentity` struct linking entities across layers
-- **Miniscript vault module** (`vault` module): compiles BIP 379 spending
-  policies to Taproot descriptors using `rust-miniscript`. Generates
-  wallet-compatible descriptors, derives addresses, and analyzes spending
-  paths. WASM-exportable for in-browser vault generation.
-- 52 tests (27 unit + 5 e2e + 9 value decoding + 11 vault)
-
-## `binst-inscription`
-
-Parses Ordinals envelopes for `binst` metaprotocol inscriptions.
-Extracts typed entity bodies (institution, template, instance, step
-execution).
-
-- Validates metaprotocol field, content type, parent chain
-- 10 tests
-
-## `cli` (`citrea-scanner`)
-
-Binary that scans for Citrea DA transactions. Supports two modes:
-
-- **Bitcoin Core mode**: connects to a local full node via RPC
-- **Citrea RPC mode**: queries batch proofs directly from a Citrea node
-  (no Bitcoin node required)
-
-The `--discover` flag auto-discovers all BINST contracts by crawling
-the deployer on-chain.
-
-```bash
-# Bitcoin Core mode (uses cookie auth by default)
-cargo run --bin citrea-scanner -- --block 127600
-
-# Citrea RPC mode with auto-discovery
-cargo run --bin citrea-scanner -- \
-  --citrea-rpc https://rpc.testnet.citrea.xyz \
-  --discover \
-  --deployer 0xd0abca83bd52949fcf741d6da0289c5ec7235aaf \
-  --block 127848
-```
-
-- 5 tests
-
-```bash
-cd binst-protocol && cargo test    # runs all 79 protocol tests
-```
-
-See also: [BitcoinIdentity Type](./bitcoin-identity.md)
+See [Tests](./tests.md).

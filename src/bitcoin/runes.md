@@ -1,30 +1,27 @@
-# Runes — Membership Tokens
+# Runes: an Unimplemented Membership Design
 
-Each institution etches a **Rune** that represents membership on Bitcoin L1.
+*Status: superseded. No BINST code issues, transfers or reads a Rune.*
 
-## Configuration
+Earlier editions specified that each institution would create a [Rune](https://docs.ordinals.com/runes.html), a fungible token on Bitcoin, and that a balance of at least one unit would represent membership. The page is kept because the design was published and because the schema retains the optional field `membership_rune`.
 
-```text
-Rune: ACME•MEMBER
-  Divisibility: 0  (whole units only — member or not)
-  Symbol: 🏛
-  Premine: 1  (admin gets the first unit)
-  Terms: cap=1000, amount=1 (admin mints and distributes)
-```
+## Design
 
-## Operations
+The institution would create a Rune with no decimals, hold the supply, and send one unit to each member. Any Rune indexer could then answer whether an address held a unit.
 
-| Action | How | Who |
-|---|---|---|
-| Check membership | Query Rune balance ≥ 1 | Anyone |
-| Add member | Send 1 unit to member's Bitcoin address | Admin |
-| Remove member | Burn via edict, or member sends back | Admin or member |
-| View membership | Any Rune-aware wallet | Member |
+## Reasons for replacing it
 
-## No Custom Software Needed
+| Requirement | Result with Runes |
+|---|---|
+| The institution can revoke a membership | Not met. A unit held by a member can be moved only by that member. The earlier statement that the administrator could burn it was incorrect |
+| A role is bound to its recipient | Not met. A unit can be sold or given away |
+| Awards are attributed to the institution | Only in part. The link between the Rune and the institution would rest on a field in the body, set before or after the Rune's creation |
+| Several roles can be expressed | One Rune per role |
+| Cost of an award | One Bitcoin transaction per award or batch |
 
-Membership is a standard Rune balance check — any Rune indexer, any Rune-aware wallet (UniSat, SafePal BTC), or a self-hosted `ord` can verify it. No BINST-specific tooling required for basic membership queries.
+Badges signed by a designated key meet the first four requirements at no transaction cost. They depend on relays for availability, which Runes do not. The current design is described in [Membership and Roles](../protocol/flow-membership.md).
 
-## Future: Governance Tokens
+A transferable token remains appropriate where a membership is meant to be passed on. The prototype for that case uses Arkade.
 
-A separate Rune (e.g., `ACME•VOTE`) with divisibility could represent weighted voting power. Governance becomes a token distribution problem — not a staking competition.
+## The field `membership_rune`
+
+The field accepts a Rune ID of the form `<block>:<transaction index>`. A reader may display it. It has no defined effect.

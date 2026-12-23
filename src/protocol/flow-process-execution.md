@@ -1,85 +1,69 @@
-# Process Execution
+# Process Definition and Execution
 
-Processes are the core operational primitive of BINST — multi-step workflows
-defined on Bitcoin L1 and executed on L2.
+## Publishing a definition
 
-## Concepts
+*Status: implemented on testnet4.*
 
-- **ProcessTemplate** — an immutable blueprint inscribed on Bitcoin L1, defining a sequence of steps (name, action type). A child inscription of the institution.
-- **BINSTProcess** (L2) — a self-contained instance deployed on Citrea via `BINSTProcessFactory`. Carries embedded step definitions + a `templateInscriptionId` linking back to Bitcoin.
+The holder publishes a definition as a child inscription. The procedure is the one for [creating an institution](./flow-create-institution.md), with three differences:
 
-## Creating an Instance
+- the envelope names the institution as parent;
+- the reveal has a second input that spends the output carrying the institution, and a second output that returns it to the holder at its full value;
+- the holder's wallet signs twice: the commit, and the parent input of the reveal.
 
-```text
-1. Admin inscribes a ProcessTemplate on Bitcoin L1 (child of institution)
-   → inscription body contains step names, action types, institution_id
+The second signature is what makes the definition attributable. An example on testnet4 is transaction [`0972cfb9…3c4d`](https://mempool.space/testnet4/tx/0972cfb969c1b17f80ab29352f3dbd331c5e82962b2e1b53f3deab1f95a23c4d): input 0 spends output 0 of the institution's reveal, and output 0 returns 546 sat to the same address.
 
-2. Admin opens the Execute view in the webapp
-   → selects the template → clicks "Create Instance on Citrea"
-   → factory.createInstance(inscriptionId, stepNames[], stepActionTypes[])
-   → eth_sendTransaction via MetaMask / Brave Wallet / WalletConnect
-   → InstanceCreated event → instance address parsed from tx receipt
+A definition cannot be edited or withdrawn. A revised procedure is a new definition, and the protocol does not yet specify how the new one refers to the one it replaces.
 
-3. Instance address is stored in localStorage and shown in the UI
+## Creating an instance
+
+*Status: implemented on Citrea testnet.*
+
+```solidity
+factory.createInstance(templateInscriptionId, stepNames, stepActionTypes)
 ```
 
-## Executing Steps
+The factory deploys a `BINSTProcess` contract that stores the inscription ID, a copy of the steps and the caller's address as `creator`.
 
-```text
-1. Member opens the Execute view, instance is loaded from Citrea
-   → on-chain state read: currentStepIndex, totalSteps, completed,
-     step names, step states (all via eth_call — no wallet needed)
+The steps are supplied by the caller. The contract cannot read the inscription, and it does not verify the ID. The copy in the contract is therefore evidence of what the caller submitted. A reader should compare it with the inscription.
 
-2. Member clicks "Execute Step →"
-   → instance.executeStep(Completed, evidenceData)
-   → eth_sendTransaction via EVM wallet (one pop-up per step)
-   → StepExecuted event emitted on-chain
+## Executing a step
 
-3. After tx confirms (~2s on Citrea testnet):
-   → UI reloads state from contract (currentStepIndex advances)
-   → Tx hash saved to localStorage for finality tracking
+*Status: implemented on Citrea testnet, without access control.*
 
-4. Bitcoin settlement (automatic, no user action):
-   → Soft Confirmation: sequencer orders the tx (~instant)
-   → Committed: sequencer commitment inscribed on Bitcoin
-   → Proven: ZK batch proof inscribed on Bitcoin
-   → The step execution is now part of Bitcoin's permanent record
+```solidity
+instance.executeStep(status, data)            // status: 1 Completed, 2 Rejected
+instance.executeStepWithPayment(data)         // payable; always Completed
 ```
 
-> **Signing model:** Each step execution requires **one EVM wallet
-> signature** via `eth_sendTransaction`. There is no batching or queue —
-> each step fires immediately on button click. The webapp's Execute view
-> delegates all EVM/ABI logic to `citrea.rs`.
+The contract stores, for the current step, the status, the caller's address, the string `data` and the block timestamp, and emits `StepExecuted`. If the status is `Completed` the index advances; after the last step the instance is marked complete.
 
-> **No L1 inscription per step:** In the current pilot, step executions
-> are NOT individually inscribed on Bitcoin. They reach Bitcoin
-> automatically via Citrea's ZK batch proofs. A future phase may add
-> optional L1 inscriptions for step evidence.
+What the contract enforces:
 
-## Entity-to-Primitive Mapping
+- steps are recorded in order, one at a time;
+- no step is recorded after completion;
+- the recorded actor is the account that sent the transaction.
 
-| Entity | Nature | Bitcoin Primitive | L2 Primitive | Reasoning |
-|---|---|---|---|---|
-| **Institution** | Unique, one-of-one | Ordinal inscription | *(none — L1 only)* | Identity lives on Bitcoin |
-| **Process Template** | Unique, immutable | Ordinal inscription (child of institution) | *(none — L1 only)* | Definition lives on Bitcoin |
-| **Process Instance** | Unique, mutable state | *(represented via ZK batch proofs)* | `BINSTProcess` contract | Execution state on L2, settled to BTC via proofs |
-| **Step Execution** | Immutable event record | *(settled via ZK batch proofs)* | `StepExecuted` event | Reaches Bitcoin through batch proof, not individual inscription |
-| **Membership** | Fungible relationship | Rune balance | *(none — L1 only)* | "Hold ≥1 token = member" |
-| **Governance vote** | Fungible weight | Rune balance (separate) | *(none — L1 only)* | Transferable, weighted voting power |
+What it does not enforce, by omission:
 
-## Cross-Chain Execution Safety
+| Behaviour | Consequence |
+|---|---|
+| Any account may call either function | A stranger can advance or complete an instance |
+| `data` is not examined | A step may be marked complete without evidence |
+| `Rejected` does not advance the index or stop the instance | A rejected step may be executed again. The later record replaces the earlier one in storage; the earlier one remains in the event log |
+| Bitcoin sent with `executeStepWithPayment` cannot be withdrawn | There is no function to release it. Funds sent this way are locked permanently |
 
-A `BINSTProcess` instance has exactly one **home chain**. Steps execute only on that chain. This is enforced by design:
+These are properties of a pilot contract on a test network. It must not be used where the outcome of a process has value.
 
-- Each instance is self-contained: it carries its own step definitions + `templateInscriptionId`
-- No external contract dependencies on L2 — migration is a single message
-- The type system prevents concurrent mutation across chains
-- No rollback/rewind mechanism is needed — conflicts are prevented, not repaired
+## Execution against a definition
 
-If a process on one L2 needs to *reference* a step completed on another L2, it performs a **cross-chain read** (via Bitcoin DA batch proof or LayerZero query). No mutation, no conflict.
+The relation between the two records can be summarised as follows. Let *D* be the steps in the inscription and *C* the steps in the contract.
 
-### Migration model (future — Phase 65)
+- If *C* = *D*, the instance follows the published definition.
+- If *C* ≠ *D*, it does not, whatever ID it cites.
+- In neither case does the instance show that the institution took part.
 
-`BINSTProcess` includes `sourceChainId` and `sourceAddress` fields for LayerZero migration. The full state (`templateInscriptionId`, steps, currentStepIndex, stepStates, creator`) is sent to the destination chain, which deploys a new instance pre-loaded with that state.
+The application shows the instances that cite a definition, and does not yet report whether *C* = *D*.
 
-See [Cross-Chain Synchronization](./cross-chain.md) and [Switching L2s](./flow-switching-l2s.md) for the full model.
+## Settlement
+
+An L2 transaction passes through the stages described in [L2 Data on Bitcoin](../bitcoin/batch-proofs.md): soft confirmation, committed, proven. Until the block is committed, its order depends on the sequencer alone.

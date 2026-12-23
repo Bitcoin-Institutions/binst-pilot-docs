@@ -1,8 +1,8 @@
 [book]
-title = "BINST Pilot — Bitcoin-Sovereign Institutional Processes"
+title = "BINST: Institutional Records on Bitcoin"
 authors = ["Diego Bianqui"]
 language = "en"
-description = "Protocol documentation for Bitcoin Institutions (BINST) — a framework for creating, governing, and operating on-chain institutions anchored to Bitcoin."
+description = "Technical description of the BINST metaprotocol and its pilot implementation: data model, trust assumptions, status and limitations."
 src = "src"
 
 [build]

@@ -1,36 +1,34 @@
-# Use Cases
+# Application Domains
 
-The pilot's architecture — institution + process template + process
-instance — is generic. Any multi-step workflow that benefits from
-on-chain auditability and Bitcoin-anchored identity can be modeled.
+The data model is generic: a party publishes an ordered procedure and a record is kept of its execution. This page describes the kinds of procedure for which that model may be suitable, and those for which it is not. The examples are illustrative. None has been carried out with real participants.
 
----
+## Characteristics of a suitable procedure
 
-## What the pilot demonstrates
+1. It has a fixed sequence of steps.
+2. Third parties have an interest in verifying that the published procedure was followed.
+3. The record may be public.
+4. The parties can manage cryptographic keys.
+5. The cost of a Bitcoin transaction for each new procedure, and an L2 transaction for each step, is acceptable.
 
-The `demo-flow.ts` script runs a complete lifecycle:
+## Examples
 
-1. Deploy an institution with a named admin
-2. Bind a Bitcoin inscription ID to the institution
-3. Add members to the institution
-4. Create a process template with defined steps
-5. Instantiate the process
-6. Execute each step sequentially, recording actor and timestamp
-7. Complete the process instance
-
-This generic flow maps to any domain where **who did what, when, and
-in what order** matters.
-
-## Example mappings
-
-| Domain | Institution | Process Template | Steps |
+| Domain | Institution | Definition | What a third party could verify |
 |---|---|---|---|
-| Public admin | Municipal office | Permit application | Submit → Review → Approve/Reject |
-| Private sector | Company HR | Hiring workflow | Post → Screen → Interview → Offer |
-| Legal | Arbitration body | Dispute resolution | File → Assign mediator → Hear → Decide |
-| Governance | Community org | Proposal lifecycle | Draft → Discuss → Vote → Execute |
-| Supply chain | Manufacturer | Quality inspection | Sample → Test → Report → Certify |
+| Public administration | Licensing office | Received, reviewed, decided | That the published stages were followed, in order |
+| Associations | Members' association | Dues paid, receipt issued, role awarded | That a payment and an award are linked |
+| Grant-making | Foundation | Proposal, vote, disbursement, report | That a disbursement followed a recorded vote |
+| Standards and certification | Testing body | Sample, test, report, certificate | The sequence and the time of each record |
 
-Each row is a different parameterization of the same four contracts.
-The pilot doesn't implement domain-specific logic — it provides the
-framework that any of these domains can plug into.
+In the pilot each of these would be a demonstration, since any party can execute any step.
+
+## Unsuitable uses
+
+- **Procedures that involve personal data.** Records are public and permanent. Identity checks, medical processes and personnel matters should not be recorded in this form, even as references, if the reference identifies a person.
+- **Procedures that depend on discretion or change during execution.** The sequence is fixed when the instance is created.
+- **Transfer of value.** The pilot contracts have known defects in handling payments.
+- **Proof of facts outside the system.** A record that a sample was tested shows that a key made that statement.
+- **Substitution of a legal register.** The protocol has no legal effect by itself.
+
+## Comparison with simpler means
+
+A signed document published on a website, with its hash timestamped on Bitcoin, provides authorship and existence at a time. It is simpler and less costly. The additional properties offered by BINST are a transferable identity independent of a domain name, attribution of definitions through that identity, and a public ordered record of execution. An organisation that needs none of these does not need the protocol.

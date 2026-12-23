@@ -1,58 +1,37 @@
-# Institution Anchoring Lifecycle
+# Anchoring States
 
-An institution progresses through three anchoring states:
+An institution, a definition and an instance are created by separate transactions on separate networks. At a given moment some of them may be unconfirmed or missing. This page defines the states that a reader can observe.
 
-## The Three States
+## States of an inscription
 
-```text
-State 1: UNANCHORED (L2-only)
-  → Process instances exist on Citrea (or any L2)
-  → Functional on L2: step execution works
-  → Batch proofs reach Bitcoin DA (orphan proofs — see below)
-  → No inscription, no rune
-  → Status: DRAFT
+| State | Condition | What may be relied on |
+|---|---|---|
+| Planned | The transactions are built but not broadcast | Nothing |
+| Pending | Commit or reveal is in the mempool | Nothing: both may be replaced or evicted |
+| Confirmed at depth *n* | The reveal is *n* blocks deep | The record, subject to assumption A1 |
+| Verified child | Confirmed, and an indexer reports the parent relation | Attribution to the holder at that time |
+| Declared child | Confirmed, but only the body names the institution | Nothing about origin |
 
-State 2: BINDING (partially anchored)
-  → L2 instances exist + institution inscription created
-  → But not yet fully linked (inscription not referenced
-    in L2 instances, or rune not yet etched)
-  → Status: BINDING
+The protocol does not prescribe a depth. Six confirmations is the customary figure for mainnet; on testnet4 no depth gives comparable assurance.
 
-State 3: ANCHORED (fully sovereign)
-  → Inscription created + L2 instances reference it via
-    templateInscriptionId + rune etched
-  → L2 state is provably linked to Bitcoin identity
-  → Status: ANCHORED
-```
+## States of an instance
 
-## Design Decision: Progressive Anchoring
+| State | Condition |
+|---|---|
+| Unanchored | `templateInscriptionId` does not resolve to a BINST definition |
+| Anchored, unmatched | It resolves, but the steps stored in the contract differ from the definition's |
+| Anchored, matched | It resolves and the steps are the same |
 
-**Anchoring is not inscription.** An institution's processes can execute on L2 from the moment the first `BINSTProcess` instance is deployed. The institution becomes *Bitcoin-anchored* when its Ordinals inscription is created and its L2 instances reference it via `templateInscriptionId`.
+The contract does not distinguish these states; a reader must establish them. The application currently looks instances up by the definition's ID and does not compare the steps. An *anchored, unmatched* instance can therefore be displayed under a definition with which it does not agree.
 
-This is a deliberate design choice:
+*Anchored, matched* does not imply that the institution authorised the instance. See relation 3 in the [System Model](./architecture.md#relations-that-are-checked-and-relations-that-are-not).
 
-- **Lowers the barrier to entry** — users can experiment on L2 for just gas costs
-- **Creates a natural funnel** — experiment → anchor → grow
-- **Matches reality** — Citrea batches state regardless of inscription status
-- **Permissionless** — no gatekeeping on who can create institutions
+## Order of creation
 
-## Orphan ZK Proofs
+The intended order is institution, definition, instance, because each cites the previous one by an identifier that exists only once the previous transaction is built. The contract accepts any string, so an instance can be created before its definition, or without one.
 
-If a user creates L2 process instances on Citrea but never inscribes the institution identity on Bitcoin, the ZK batch proof still reaches Bitcoin DA. This is an **orphan proof** — valid (it proves the L2 state transition happened) but unanchored (no Bitcoin-native identity to attach it to).
+A definition's reveal can spend an unconfirmed institution output, so both can be broadcast in one session. The conditions are given in [Commit and Reveal](../bitcoin/mempool-consolidation.md).
 
-The `binst-decoder` would see storage slot changes for BINSTProcess instances, but no `templateInscriptionId` would resolve to a valid Bitcoin inscription.
+## Commitment of L2 data to Bitcoin
 
-Orphan proofs are **not harmful**:
-
-- They are noise the indexer filters: `if templateInscriptionId resolves to nothing → skip`
-- They don't affect anchored institutions
-- They represent experimentation — a healthy signal for protocol adoption
-
-## Entity Creation Patterns
-
-| Pattern | Bitcoin TX needed? | L2 TX needed? | Example |
-|---|---|---|---|
-| **Full entity creation** | Yes (inscription + rune) | Yes (create instance) | Anchored institution + process |
-| **L2-only creation** | No | Yes (create instance) | Unanchored process execution |
-| **Step execution** | No | Yes (EVM tx) | Execute step in BINSTProcess |
-| **Verification** | No | No (read only) | Check membership, verify proof |
+Citrea publishes commitments and proofs that cover all of its blocks. An instance is covered whether or not it is anchored. The presence of an instance's data on Bitcoin is therefore no evidence that an institution exists or endorses it.

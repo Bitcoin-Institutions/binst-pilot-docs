@@ -1,74 +1,39 @@
 # Creating an Institution
 
-The full lifecycle from key generation to a fully anchored Bitcoin-sovereign institution.
+*Status: implemented. Two transactions on Bitcoin testnet4.*
 
-## Step-by-Step Flow
+## Preconditions
 
-```text
-1. Admin generates a Bitcoin key pair (x-only Taproot pubkey)
-   → this key IS the institution's identity root
-   → everything else derives from this key
+- A Taproot (P2TR) address controlled by the creator, with enough confirmed or unconfirmed bitcoin for the two transactions. See [Transaction Sizes and Cost](../bitcoin/cost-analysis.md).
+- Control of the address through a browser wallet, or through an external signer that accepts PSBTs.
 
-2. Admin inscribes institution on Bitcoin (Ordinal)
-   → metaprotocol: "binst", body: institution metadata
-   → gets inscription ID: abc123...i0
-   → inscription lives in a Taproot vault UTXO → admin owns it
-   → the inscription is the institution's birth certificate
+## Procedure
 
-3. Admin etches membership Rune on Bitcoin
-   → INSTITUTION•MEMBER, premine: 1
-   → admin holds the initial unit
+1. **Compose the body.** The application builds the JSON document from the name and optional description, and sets `admin` to the x-only key of the creator's address.
+2. **Generate a reveal key.** A key is generated for this inscription only. It serves as the signing key of the script leaf and as the internal key of the commit output.
+3. **Build the commit.** The commit pays to a Taproot output whose script tree contains the envelope. Its value is the reveal fee plus 546 sat.
+4. **Build the reveal.** The reveal spends the commit output and pays 546 sat to the creator's address.
+5. **Store the recovery descriptor.** The secret of the reveal key is saved in the browser as a `rawtr(...)` descriptor. If the reveal is never confirmed, importing it into Bitcoin Core or a compatible wallet recovers the commit output.
+6. **Sign.** The page signs the reveal with the one-time key. The wallet signs the commit. The creator therefore provides one signature.
+7. **Broadcast** the commit, then the reveal.
 
-4. Institution is now discoverable on Bitcoin
-   → any Ordinals explorer shows the inscription
-   → the admin pubkey in the body identifies the controller
-   → the inscription ID is the stable, cross-chain identifier
+The inscription ID is `<reveal txid>i0`.
 
-5. L2 state reaches Bitcoin via batch proof
-   → institution is represented on Bitcoin via:
-      a) Ordinal inscription (identity — AUTHORITATIVE)
-      b) Rune (membership token)
-      c) State diff in batch proof (L2 computational state)
-```
+## Result
 
-> **Note:** The institution inscription ID can be referenced from any L2. If a `BINSTProcess` instance on Citrea references this inscription via `templateInscriptionId`, the provenance chain is verifiable.
+| Statement | Supported by the result? |
+|---|---|
+| An institution with this body was recorded no later than the block height | Yes |
+| The creator's address holds the institution | Yes, until the output is spent |
+| The key in `admin` consented | No |
+| The name is unique, or the creator is entitled to it | No |
 
-> **Note:** Steps 2–3 (Bitcoin) are independent of any L2 activity. If a user creates L2 process instances before inscribing, the institution is **UNANCHORED** (see [Institution Anchoring Lifecycle](./anchoring-lifecycle.md)).
+## Where the inscription is held
 
-## Transaction Summary
+The new output is an ordinary Taproot output of the creator's wallet, spendable by one signature. It is not placed in the declared vault address and is subject to no delay or committee. A wallet that does not recognise inscriptions may spend it as if it were ordinary bitcoin. [UTXO Handling](../bitcoin/sat-isolation.md) gives precautions.
 
-| Step | Chain | Transaction type | Cost |
-|---|---|---|---|
-| Generate key | Offline | None | Free |
-| Inscribe identity | Bitcoin | Ordinal inscription (~500B) | ~$2–5 |
-| Etch Rune | Bitcoin | Runestone in OP_RETURN | ~$1–3 |
-| Batch proof | Bitcoin | Automatic (sequencer) | User doesn't pay |
+## Change of the signing scheme, November 2026
 
-## The Inscription Envelope
+Until 17 November 2026 the script leaf contained the admin key and the internal key was a NUMS point. The wallet had to sign a script-path input, which many wallets and hardware signers do not support for an inscription envelope. The one-time key removed that requirement and reduced the wallet's part to key-path signatures.
 
-Every BINST inscription uses the Ordinals envelope format:
-
-```text
-OP_FALSE OP_IF
-  OP_PUSH "ord"
-  OP_PUSH 1                              ← content type tag
-  OP_PUSH "application/json"             ← MIME type
-  OP_PUSH 7                              ← metaprotocol tag
-  OP_PUSH "binst"                        ← protocol identifier
-  OP_PUSH 3                              ← parent tag (optional on root)
-  OP_PUSH <binst-root-inscription-id>    ← provenance chain
-  OP_PUSH 0                              ← body separator
-  OP_PUSH '{
-    "v": 0,
-    "type": "institution",
-    "name": "Acme Financial",
-    "admin": "a3f4b2c1d5e6f7890123456789abcdef0123456789abcdef0123456789abcdef",
-    "citrea_contract": "0x1234...5678",
-    "membership_rune": "ACME•MEMBER",
-    "description": "Acme Financial pilot institution",
-    "website": "https://acme.example"
-  }'
-OP_ENDIF
-```
-
-See [Inscription Schema](./inscription-schema.md) for the full JSON schema specification.
+The change has a cost. Under the old scheme the reveal carried a signature by the key named in `admin`. Under the new one it does not, so the field is a declaration only. See [Control of an Institution](./authority-model.md#the-declared-admin-key).

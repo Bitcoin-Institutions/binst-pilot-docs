@@ -1,85 +1,31 @@
-# Cross-Chain Synchronization
+# State Across Several L2s
 
-> **⚠ Architectural vision — not built in the pilot.**
-> This page describes Phase 3 design. The current pilot runs on a single L2 (Citrea). Cross-chain relay and mirror contracts do not exist yet. The Bitcoin DA verification path is live; the LayerZero identity sync is not.
+*Status: proposed. Nothing on this page is deployed. The pilot uses one L2.*
 
-BINST institutions can be **omnipresent across multiple L2s** simultaneously, not just portable between them.
+## Problem
 
-## The Dual-Channel Model
+An institution may wish to use several networks, or to consult on one network the state of a process executed on another. Two questions must be separated:
 
-```text
-Bitcoin (inscription + rune) = AUTHORITY
-    ↓
-Home L2 (e.g., Citrea) = PRIMARY DELEGATE (read + write)
-    ↓ LayerZero V2 (identity)     ↓ Bitcoin DA (execution proof)
-Mirror L2s (BOB, Rootstock, etc.) = READ-ONLY MIRRORS
-```
+- **Reading.** How does a contract or client on network *B* learn the state of an instance on network *A*?
+- **Writing.** Can a process advance on more than one network without executing a step twice?
 
-Two sync channels, each optimized for different needs:
+## Reading
 
-| Channel | What it syncs | Speed | Trust model |
+Because identity and definitions are on Bitcoin, only execution state needs to be communicated. The options differ in whom the reader must trust.
+
+| Method | Trust | Latency | Availability |
 |---|---|---|---|
-| **LayerZero V2** | Identity: name, admin, inscriptionId | Fast (real-time) | DVN-configurable |
-| **Bitcoin DA** | Execution: process step states, completion proofs | Slow (batch interval) | Trustless (ZK-proven) |
+| Client reads both networks | The node of each network | Immediate | Available today, in a client only |
+| Contract on *B* verifies *A*'s proof, published on Bitcoin | *A*'s proof system, and a verifier for it on *B* | Hours | Not implemented |
+| Messaging protocol | The protocol's verifier set | Minutes | Depends on the networks supported |
+| Statement signed by the institution | The institution's key | Immediate | Not implemented |
 
-## LayerZero V2 on Citrea
+Among messaging protocols, LayerZero was considered in earlier editions. According to its documentation on 23 December 2026 it supports the mainnets of Citrea, Rootstock, Hemi, Starknet and Core. It no longer lists testnets for Citrea or Rootstock, and during 2026 it withdrew support for BOB, GOAT, Merlin, Bitlayer and Botanix. A design that depends on it could not be tested on the networks that the pilot uses, and support for a given network should not be assumed to persist.
 
-LayerZero V2 has deployed endpoints on **Citrea mainnet** (Chain ID 4114, Endpoint ID 30403, endpoint address `0x6F475642a6e85809B1c36Fa62763669b1b48DD5B`) and supports 8+ Bitcoin L2s:
+## Writing
 
-- Citrea, BOB, Bitlayer, BEVM, Merlin, Rootstock, Hemi, Corn, Goat
+**Rule in force: one writer.** An instance is created, executed and completed on one network. This is a consequence of its being a single contract, and it is safe because no other contract claims to hold the same state.
 
-This maps directly to BINST's L2 portability promise.
+A relaxation of the rule has been drafted: an instance would be registered on several networks, and the right to execute the next step would be handed over explicitly from one to another, so that at any moment one network is entitled to write. The draft requires new contracts and has been tested on simulated chains only. It has one known limitation: if the source network is rolled back after a hand-over and the signer signs again for the earlier turn, a step can be repeated.
 
-## The Three State Tiers
-
-| Tier | Data | Sync method | Writable? |
-|---|---|---|---|
-| **Identity** | inscriptionId, admin, name | LayerZero (fast) | Home chain only |
-| **Membership** | Rune balance | Bitcoin L1 (authoritative) | Bitcoin only |
-| **Execution** | stepStates[], process progress | Bitcoin DA (trustless) | Home chain only |
-
-## Single-Writer Rule
-
-**Critical invariant:** A `BINSTProcess` instance lives on exactly one home chain. It is created there, executed there, completed there. Mirror chains can *read* process state but cannot *mutate* it.
-
-This prevents the core distributed systems problem: two L2s executing the same step simultaneously and producing conflicting state.
-
-### Why not rewind/rollback?
-
-A rollback mechanism would mean:
-1. You allowed the conflict to happen
-2. You detected it after the fact
-3. You unwound one or both executions
-
-This adds enormous complexity and violates the simplicity principle. Instead, **architectural prevention** eliminates the problem entirely:
-
-- Mirror contracts expose only view functions: read-only access to process state, step status, and completion
-- No `executeStep()`, no `createInstance()`, no mutating functions
-- The type system enforces the invariant at compile time
-
-### Cross-chain process references
-
-If a process on BOB needs to verify a step completed on Citrea (e.g., "KYC must complete before this audit"), it performs a **cross-chain read**:
-
-- Query the Citrea mirror via LayerZero (fast, real-time)
-- Or verify the step state from Bitcoin DA batch proof (slower, trustless)
-
-No mutation, no conflict.
-
-## Trust Considerations
-
-LayerZero introduces a dependency outside Bitcoin — messages go through DVNs (Decentralized Verifier Networks), not Bitcoin DA. This is acceptable because:
-
-- The **authority** remains on Bitcoin (inscription UTXO ownership)
-- Mirrors are **convenience, not consensus** — any L2 can independently verify the inscription on Bitcoin
-- If LayerZero goes down, institutions still function on their home L2
-- LayerZero's principles align with BINST: permissionless, immutable endpoints, censorship-resistant
-
-## Implementation Plan
-
-Phase 3 will introduce:
-
-- **BINSTRelay** — an OApp that listens for institution events on the home L2 and broadcasts identity state to registered mirror chains
-- **ProcessMirror** — a read-only contract on non-home chains that receives and exposes process state and institution identity data
-
-This turns BINST from "portable across L2s" (manual redeploy) into "**omnipresent across L2s**" (automatic sync).
+The draft has not been adopted. The rule of one writer remains in force.

@@ -1,52 +1,28 @@
-# Sat Isolation
+# UTXO Handling
 
-The inscribed satoshi lives on its own **dedicated, minimal UTXO** — separate from spending funds.
+## Placement
 
-## Reveal Transaction Layout
+Each inscription is placed in an output of its own, of 546 sat, separate from the holder's funds. The inscribed satoshi is the first of the output. The remainder is padding, which can be recovered when the output is spent for good.
 
-```text
-Reveal TX:
-  Input 0:  commit UTXO (inscription envelope in witness)
+The figure of 546 sat is a convention. It is the dust threshold of Bitcoin Core for the older P2PKH output type at the default setting. For a Taproot output the threshold is 330 sat, so 546 leaves a margin. Dust is a relay policy of nodes and not a consensus rule.
 
-  Output 0: 546 sats → Taproot vault address (script-guarded)
-             ↑ the inscribed sat lives HERE, alone
-             ├── NUMS internal key (no key-path spend)
-             ├── Leaf 0: admin + 144-block CSV delay
-             └── Leaf 1: 2-of-3 committee multisig
+## Risks
 
-  Output 1: change → admin's regular spending wallet
-             Normal sats, freely spendable, no inscription.
-```
+The output is an ordinary Taproot output of the holder's wallet. The following would transfer or destroy control of the institution:
 
-The **pointer tag** (Ordinals tag 2) explicitly binds the inscription to the first satoshi of output 0.
+1. **Spending by a wallet that ignores inscriptions.** Coin selection may choose the output to fund an unrelated payment.
+2. **Consolidation.** Merging outputs places the satoshi in a larger output, from which a later payment may send it elsewhere.
+3. **Incorrect ordering.** In a transaction with several inputs, the satoshi may fall into another output or into the fee.
 
-## Why 546 sats?
+Taproot does not prevent any of these when the output is spendable by a single key, which is the case in the pilot. Earlier editions stated that the output was guarded by a script. It is not. See [Spending Policies for the Inscription](./taproot-vault.md).
 
-546 sats is Bitcoin's **dust limit** — the minimum UTXO value that
-Bitcoin Core nodes will relay. A 1-sat UTXO would be rejected by the
-mempool as "dust." The inscription lives on exactly one sat (the first
-sat of the output, per Ordinals ordinal theory), but the UTXO must
-hold ≥ 546 sats to exist on the network. The other 545 sats are
-padding — locked in the vault, recoverable when the UTXO is spent.
+## Precautions
 
-## Two Layers of Protection
+- Hold institutions in a wallet or account that is used for nothing else.
+- Lock the output in the wallet's coin control (`lockunspent` in Bitcoin Core).
+- Before signing any transaction that spends the output, check that it is the first input and that the first output returns its full value to the intended address.
+- Prefer a signer that displays the outputs, such as a hardware wallet or a desktop wallet used through the *sign elsewhere* mode.
 
-1. **Economic** — dust-limit UTXO (546 sats) has no spending value to attract
-2. **Consensus** — Taproot vault script prevents spending even if attempted
+## Several inscriptions in one output
 
-## Ordinals vs Runes: UTXO Sharing
-
-A single UTXO can carry multiple ordinals (one per sat) and multiple
-Rune types simultaneously. The risk profile differs:
-
-| | Ordinals | Runes |
-|---|---|---|
-| **Granularity** | Individual sats | Fungible balances per UTXO |
-| **Multiple per UTXO** | Yes (one per sat) | Yes (multiple Rune types) |
-| **Risk of co-location** | High — sat ordering is complex, accidental transfer | Low — Runestone edicts are explicit |
-| **BINST approach** | One inscription per isolated UTXO | Multiple Runes per member UTXO is fine |
-
-Merging inscribed UTXOs is dangerous because spending scatters sats
-across outputs unpredictably (ordinal numbering follows first-in-first-out
-rules). The pilot isolates each inscription in its own vault UTXO to
-prevent accidental loss.
+An output may contain several inscribed satoshis. BINST does not use this arrangement, because each later spend would have to preserve the position of each satoshi.

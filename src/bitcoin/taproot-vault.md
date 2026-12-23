@@ -1,108 +1,82 @@
-# Taproot Vault — UTXO Safety
+# Spending Policies for the Inscription
 
-The inscription UTXO is the root of authority. Losing it means losing the institution. The Taproot vault prevents accidental spending at the **consensus level**.
+*Status: specified. The policy compiles to a descriptor. No transaction of the pilot uses it, and the inscription is not protected by it.*
 
-## The Risk
+## Purpose
 
-An admin who spends the inscription UTXO in a non-Ordinals-aware wallet loses control of the inscription. The data remains on Bitcoin permanently, but the UTXO tracking it moves to an unknown party.
+An institution held by one key fails if the key is lost, stolen or misused. A Taproot output can require more than one key, or a delay. This page describes the policy designed for BINST, what it would provide, and what adopting it would require.
 
-**This is the most critical risk in the protocol.** The vault is not optional — it is essential infrastructure.
+## State of the pilot
 
-## Miniscript Policy
+Three objects have been called the vault. They should be distinguished.
 
-The vault is defined as a [BIP 379](https://github.com/bitcoin/bips/blob/master/bip-0379.md) miniscript policy:
+| Object | What it is | Protects the institution? |
+|---|---|---|
+| The output that carries the inscription | A key-path Taproot output of the holder's wallet | No. One signature spends it |
+| The field `vault` in the body | An address derived from `admin` as `tr(H, pk(admin))`, published as a declaration | No. The inscription is not sent there |
+| `VaultPolicy` in `binst-decoder` | The policy on this page, compiled by unit tests | It would, if the inscription were placed in such an output |
 
-```text
-or(
-  and(pk(admin), older(144)),       ← admin transfer, ~24h CSV delay
-  thresh(2, pk(A), pk(B), pk(C))    ← 2-of-3 committee, immediate
-)
-```
+The inscription is kept in the wallet's own output for two practical reasons given in the source code: indexers find it by the wallet's address, and the wallet can sign for it without a delay when a definition is published.
 
-This policy is compiled to a Taproot descriptor using `rust-miniscript`:
+Earlier editions stated that a vault prevented accidental spending at the level of consensus. That statement does not describe the pilot.
 
-```text
-tr(NUMS, { and(pk(admin),older(144)), thresh(2,pk(A),pk(B),pk(C)) })
-```
+## Policy
 
-- **Internal key** = NUMS point (unspendable — disables key-path spend)
-- **Leaf 0** = admin single-sig + 144-block CSV delay
-- **Leaf 1** = 2-of-3 committee multisig (immediate)
-
-### Why Miniscript?
-
-The previous implementation used hand-rolled Tapscript (`taproot-vault.ts`). Miniscript gives us:
-
-1. **Wallet compatibility** — the descriptor is importable into Sparrow, Liana, Nunchuk, and any BIP 379 wallet. Users can sign vault spends with standard software.
-2. **Compiler-verified correctness** — the miniscript compiler guarantees the spending conditions match the policy. No hand-rolled opcode bugs.
-3. **Witness size analysis** — the compiler provides worst-case witness sizes for fee estimation.
-4. **Extensibility** — new policies (timelocked multisig, decay trees) are a one-line policy change.
-
-## Script Structure
-
-The compiled descriptor produces the same Taproot structure:
+In the [miniscript](https://github.com/bitcoin/bips/blob/master/bip-0379.md) policy language:
 
 ```text
-Taproot output:
-  Internal key: NUMS point (unspendable — disables key-path spend)
-
-  Script tree:
-    Leaf 0 (admin transfer — time-delayed):
-      <admin_pubkey> OP_CHECKSIG
-      <144> OP_CHECKSEQUENCEVERIFY OP_DROP     ← ~24h delay
-
-    Leaf 1 (committee override — immediate):
-      <key_A> OP_CHECKSIG
-      <key_B> OP_CHECKSIGADD
-      <key_C> OP_CHECKSIGADD
-      <2> OP_NUMEQUAL
+or( and( pk(admin), older(144) ),
+    thresh( 2, pk(A), pk(B), pk(C) ) )
 ```
 
-## How It Works
+It compiles to a Taproot descriptor of the form
 
-| Path | Who | Delay | Purpose |
-|---|---|---|---|
-| Key path | Nobody | ∞ | Disabled (NUMS internal key) — no accidental spend possible |
-| Leaf 0 | Admin (single key) | ~24 hours (144 blocks CSV) | Deliberate admin transfer with safety delay |
-| Leaf 1 | 2-of-3 committee | Immediate | Emergency override for key loss or compromise |
+```text
+tr( H, { and_v( v:pk(admin), older(144) ),
+         multi_a( 2, A, B, C ) } )
+```
 
-## Rust Implementation
+| Path | Condition |
+|---|---|
+| Key path | None usable. `H` is the point given in BIP 341, for which no private key is known |
+| Leaf 1 | A signature by `admin`, once the output is at least 144 blocks old |
+| Leaf 2 | Signatures by two of `A`, `B` and `C`, at any time |
 
-The vault module lives in `binst-decoder/src/vault.rs`:
+`H` is `50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0`.
+
+## What the policy would provide
+
+- **Recovery from loss of the admin key**, through two members of the committee.
+- **Resistance to accidental spending**, because a wallet that holds only the admin key does not see the output as its own.
+- **Limited resistance to theft of the admin key.** See the next section.
+
+## What it would not provide
+
+**A warning before a theft.** `older(144)` is a relative timelock. It counts from the confirmation of the output and not from an attempt to spend it. Once an output is a day old, the admin key can spend it at once and without notice. A construction in which a withdrawal is announced and can be cancelled requires either pre-signed transactions or a covenant, that is, a restriction on the outputs of the spending transaction. Earlier editions stated that the delay gives time to abort an unauthorised transfer. It does not.
+
+**Protection from the committee.** Two members can move the institution at any time.
+
+**Restriction of the destination.** Script cannot restrict where the output is sent. Proposals that would allow it, including [BIP 119](https://github.com/bitcoin/bips/blob/master/bip-0119.mediawiki), [BIP 347](https://github.com/bitcoin/bips/blob/master/bip-0347.mediawiki) and [BIP 443](https://github.com/bitcoin/bips/blob/master/bip-0443.mediawiki), were not active on mainnet on 23 December 2026.
+
+## Cost of adoption
+
+The policy conflicts with the way definitions are published. Each definition must spend the institution's output, and the transaction creates a new output whose age is zero. Under the policy:
+
+- the admin could publish definitions at most once per 144 blocks, unless several are published in one transaction or the committee signs;
+- each publication would require a script-path signature over a transaction that also contains an inscription, which fewer signers support;
+- an indexer would no longer list the inscription under the wallet's address, so the application's method of finding institutions and definitions would have to change.
+
+These costs are the reason that adoption is an [open question](../protocol/open-questions.md).
+
+## Use of the library
 
 ```rust
 use binst_decoder::vault::{VaultPolicy, parse_xonly};
 
-let policy = VaultPolicy::new(
-    parse_xonly("79be667e…").unwrap(),
-    [parse_xonly("c6047f94…").unwrap(),
-     parse_xonly("f9308a01…").unwrap(),
-     parse_xonly("e493dbf1…").unwrap()],
-);
-
-let desc = policy.compile().unwrap();
-println!("{}", desc.descriptor);        // tr(NUMS, {…})
-println!("{}", desc.address_testnet);   // tb1p…
-println!("{}", desc.address_mainnet);   // bc1p…
-
-for path in &desc.spending_paths {
-    println!("{}: {} keys, {:?} CSV, ~{} vbytes",
-        path.name, path.required_keys.len(),
-        path.timelock_blocks, path.witness_size);
-}
+let policy = VaultPolicy::new(admin_key, [key_a, key_b, key_c]);  // delay: 144 blocks
+let compiled = policy.compile()?;
+println!("{}", compiled.descriptor);        // tr(5092…,{…})
+println!("{}", compiled.address_testnet);   // tb1p…
 ```
 
-The module also compiles to WASM (`--features wasm`) for in-browser vault generation.
-
-## Why This Works
-
-- **No accidental spending** — the key path is dead. Regular wallets can't spend it.
-- **Admin retains control** — Leaf 0 allows deliberate moves with a CSV safety net.
-- **Committee backstop** — Leaf 1 is the "break glass" emergency path.
-- **Standard Bitcoin** — uses only Taproot (BIP 341/342), OP_CHECKSIG, OP_CSV, OP_CHECKSIGADD. No soft fork needed.
-- **Wallet-native** — the descriptor imports directly into BIP 379 wallets (Sparrow, Liana, Nunchuk).
-- **Ordinals-compatible** — `ord` tracks inscriptions regardless of spending script.
-
-**Future enhancement:** When OP_CTV or OP_CAT activates, the vault can enforce that the UTXO is only spendable to pre-approved addresses (true covenant protection).
-
-See also: [Vault Unlock Flows](./vault-unlock.md) · [Sat Isolation](./sat-isolation.md) · [Graceful Degradation](./degradation.md)
+The command `binst vault --admin <key>` derives the single-key declared address, not this policy.

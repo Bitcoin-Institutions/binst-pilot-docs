@@ -1,69 +1,56 @@
-# BINST Pilot
+# Introduction
 
-> *A proof-of-concept for Bitcoin-sovereign institutional design and operations.*
+## Abstract
 
-Can complex institutional entities — institutions, process templates,
-running workflows, step-by-step execution — be **permanently represented
-on Bitcoin L1** and have their associated events **verified at the
-Bitcoin layer**?
+BINST (Bitcoin Institutions) is a metaprotocol for recording institutions and their procedures on Bitcoin. An institution and each of its process definitions are represented by Ordinals inscriptions; the execution of a process is recorded by a smart contract on a layer-2 network, currently the Citrea testnet, which cites the definition it executes. This book specifies the data model, states the assumptions under which each property holds, and reports which parts are implemented, on which network, and with what evidence.
 
-Ultimately, can complex entities of arbitrary structure and their linked events carrying arbitrary content be created, owned, and operated on Bitcoin? 
+The implementation is a pilot. It runs on test networks, has not been audited, and does not yet enforce who may execute a step of a process.
 
-That is the core question. Not "decentralization" in the abstract, but
-something concrete: can a Bitcoin inscription be the canonical record of
-an institution's existence, and can the execution of a multi-step process
-be traced back to Bitcoin cryptographically — without trusting an L2?
+## Research question
 
-The pilot is a proof-of-concept for that claim. An EVM-compatible L2
-(Citrea) handles the operational logic as a delegate of the Bitcoin key
-holder. The L2 is replaceable; the inscription is not.
+An institution, for the purposes of this work, is a named entity that some party controls, that publishes procedures, and that keeps a record of carrying them out. The question is which of these functions can be anchored to Bitcoin without changing its consensus rules, and what each one costs in trust.
 
+The question is divided into ten properties. They are used throughout the book to report results.
 
-## How it works
+| | Property | Statement |
+|---|---|---|
+| P1 | Persistent identity | The institution has an identifier that no party can reassign or remove |
+| P2 | Provenance | A process definition can be attributed to the party that controlled the institution when it was published |
+| P3 | Exclusive, transferable control | At any time exactly one key or script controls the institution, and control can be transferred |
+| P4 | Availability of definitions | The full text of institutions and definitions can be obtained from Bitcoin data |
+| P5 | Independent discovery | A reader can find and verify the records without a designated indexer |
+| P6 | Verifiable membership | Membership and roles can be verified by a third party |
+| P7 | Authorised execution | Only a party authorised by the institution can execute a step |
+| P8 | Verifiable execution | The history of a process can be verified without trusting its operator |
+| P9 | Independence from the L2 | The institution survives the loss or replacement of the execution layer |
+| P10 | Resistance to quantum adversaries | The properties above hold against an adversary with a cryptographically relevant quantum computer |
 
-| Concern | Approach |
+## Summary of results
+
+As of 23 December 2026:
+
+- **P1, P2, P3 and P4 are met** on Bitcoin testnet4, under the assumptions in [Threat Model and Assumptions](./protocol/threat-model.md). P2 depends on the Ordinals indexing rules, which Bitcoin consensus does not enforce.
+- **P5, P8 and P9 are met in part.** A reader can run an Ordinals indexer, but the application uses a third-party one by default. L2 execution is recorded and its commitments reach Bitcoin, but no BINST tool verifies the validity proofs. Identity and definitions are independent of the L2; execution state is not.
+- **P6 is experimental.** Roles are signed statements bound to the institution's holder. The application displays them; no contract enforces them.
+- **P7 is not met.** Any address can execute a step of any instance.
+- **P10 is not met**, and cannot be with the output types available on Bitcoin today.
+
+[Status of the Components](./protocol/status.md) gives the evidence for each entry. [Limitations and Open Questions](./protocol/open-questions.md) collects what remains to be resolved.
+
+## Contribution
+
+BINST does not introduce a consensus change, a token or a new chain. It combines existing mechanisms: Ordinals inscriptions with the parent-child provenance rule, a JSON schema carried under the metaprotocol identifier `binst`, a contract that records step execution against a cited inscription, and a set of clients and parsers. The contribution is the composition, together with an account of which guarantees survive it.
+
+## Reading order
+
+[Terms and Notation](./protocol/glossary.md) defines the vocabulary. [System Model](./protocol/architecture.md) describes the components and their relations. The Protocol part follows the life of an institution. The Bitcoin Layer part gives the mechanisms in detail. The Implementation part documents the code.
+
+## Source repositories
+
+| Repository | Contents |
 |---|---|
-| Institutional identity | Inscribed on Bitcoin L1 via Ordinals — the inscription IS the entity |
-| Membership | Runes tokens on Bitcoin L1 — holding ≥1 token means membership |
-| Operational logic | Runs on Citrea (EVM L2) as a delegate of the Bitcoin key |
-| Authority | The Bitcoin key controls the inscription UTXO; the L2 contract obeys it |
-| L2 replaceability | Creating new process instances on a new L2, bound to the same inscription, preserves identity |
-| UTXO safety | Taproot script tree (NUMS + CSV + multisig) protects the inscription sat |
-| Event verification | L2 batch proofs are written to Bitcoin DA — execution state is ZK-provable from Bitcoin |
-
-If the L2 disappears, the inscription remains. If the L2 is replaced,
-the same Bitcoin identity binds to the new process instances.
-
-## What the pilot implements
-
-- **2 smart contracts** deployed and verified on Citrea testnet —
-  `BINSTProcessFactory` (thin factory) and `BINSTProcess` (self-contained instance)
-- **4 Rust crates** (BINST Protocol) — decoding BINST data directly
-  from Bitcoin transactions, `no_std`-compatible, WASM-ready
-- **6 TypeScript scripts** — end-to-end protocol flows, Bitcoin
-  inscription tooling, finality monitoring
-- **`binst` metaprotocol JSON schema** — formal inscription format
-  for four entity types
-- **Taproot vault script tree** — NUMS + CSV + multisig UTXO
-  protection for inscription sats
-- **Rust/WASM webapp** — pilot user interface with real wallet
-  integration (UniSat, SafePal, MetaMask), L1 inscription stack
-  (PSBT batching), and L2 EVM queue (review buffer)
-
-## What the pilot proves
-
-1. Institutional identity can be permanently inscribed on Bitcoin L1
-2. L2 contracts can operate as delegates bound to that Bitcoin identity
-3. The L2 choice is non-permanent — switching L2s preserves the identity
-4. Bitcoin transaction data (DA layer) can be decoded to reconstruct
-   full institutional state without trusting the L2
-5. Inscription UTXOs can be protected with Taproot script trees
-6. A browser-native app can route L1 actions (PSBTs) and L2 actions
-   (EVM calls) to the correct wallet with no mocked flows
-
-## Source Code
-
-| Repository | Link |
-|---|---|
-| Pilot | [github.com/Bitcoin-Institutions/binst-pilot](https://github.com/Bitcoin-Institutions/binst-pilot) |
-| This documentation | [github.com/Bitcoin-Institutions/binst-pilot-docs](https://github.com/Bitcoin-Institutions/binst-pilot-docs) |
+| [BINST](https://github.com/Bitcoin-Institutions/BINST) | Project overview |
+| [BINST-protocol](https://github.com/Bitcoin-Institutions/BINST-protocol) | Schema, Rust parsers and command-line tool |
+| [binst-next](https://github.com/Bitcoin-Institutions/binst-next) | Web application (current) |
+| [binst-pilot](https://github.com/Bitcoin-Institutions/binst-pilot) | Smart contracts and scripts |
+| [binst-pilot-docs](https://github.com/Bitcoin-Institutions/binst-pilot-docs) | This book |

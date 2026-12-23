@@ -1,40 +1,47 @@
-# Citrea DA Transaction Format
+# Citrea Transaction Format
 
-Citrea serializes a Borsh enum called `DataOnDa` inside taproot script-path reveals on Bitcoin.
+This page summarises the format in which Citrea places data in Bitcoin transactions. The authoritative description is Citrea's [`docs/da.md`](https://github.com/chainwayxyz/citrea/blob/nightly/docs/da.md), consulted on 23 December 2026.
 
-## The Five Variants
+## Payloads
 
-| Variant | ID | Payload | Purpose |
-|---|---|---|---|
-| **Complete** | 0 | `Vec<u8>` (compressed proof) | Full ZK batch proof in one tx |
-| **Aggregate** | 1 | `Vec<[u8;32]>` txids + wtxids | References chunk txs for large proofs |
-| **Chunk** | 2 | `Vec<u8>` (fragment) | Fragment of a large proof |
-| **BatchProofMethodId** | 3 | Method ID + signatures + pubkeys | Security council metadata |
-| **SequencerCommitment** | 4 | Merkle root + index + L2 end block | Most common — anchors L2 batch to Bitcoin |
+Each payload is the Borsh serialisation of an enumeration. The first byte is the variant.
 
-## Tapscript Layout
+| Variant | Name | Content |
+|---|---|---|
+| 0 | `Complete` | A compressed batch proof, including the state differences |
+| 1 | `Aggregate` | Transaction IDs and witness transaction IDs of the chunks of a proof that exceeds one transaction |
+| 2 | `Chunk` | One such fragment |
+| 3 | `BatchProofMethodId` | A new program identifier for batch proofs, its activation height, and three signatures from a council of five |
+| 4 | `SequencerCommitment` | Merkle root (32 bytes), index (4 bytes), number of the last L2 block (8 bytes) |
+
+A transaction body is limited to 397,000 bytes. A larger proof is divided into chunks.
+
+## Script
 
 ```text
-PUSH32 <x_only_pubkey>           32 bytes — Citrea DA pubkey
-OP_CHECKSIGVERIFY
-PUSH2  <kind_bytes_le>           2 bytes LE — transaction kind (u16)
-OP_FALSE
-OP_IF
-  PUSH <schnorr_signature>       64 bytes
-  PUSH <signer_pubkey>           33 bytes compressed
-  PUSH <body_chunk> ...          one or many pushdata entries
+<x-only public key>  OP_CHECKSIGVERIFY
+<transaction kind, 2 bytes, little-endian>
+OP_FALSE OP_IF
+  <signature over the body>        variants 0, 1 and 4 only
+  <public key of the signer>       variants 0, 1 and 4 only
+  <body, in pushes of at most 520 bytes>
 OP_ENDIF
-PUSH8  <nonce_le>                8 bytes LE — wtxid mining nonce
-OP_NIP
+<nonce, 8 bytes>  OP_NIP
 ```
 
-## Identification
+The input that spends the output has exactly three witness elements: signature, script and control block.
 
-Citrea reveal transactions are identified by their **wtxid prefix** — the sequencer picks a nonce so the wtxid starts with `0x0202` (production). This allows fast filtering without full parsing.
+## Recognition
 
-## Implementation Notes
+The publisher varies the nonce until the witness transaction ID (wtxid) begins with the bytes `02 02`. A scanner can therefore discard most transactions by computing one hash. The prefix is not proof of origin: about one transaction in 65,536 has it by chance, and anyone can search for it. Origin is established by the signature and the public key of the signer.
 
-- Borsh discriminant is **1 byte** (not 4)
-- Body may be split into ≤520-byte pushdata chunks — concatenate before deserializing
-- Always compute **wtxid** (witness hash), not txid
-- Support `OP_PUSHBYTES_N`, `OP_PUSHDATA1`, and `OP_PUSHDATA2` encodings
+## Coverage by `citrea-decoder`
+
+| Variant | Parsed |
+|---|---|
+| `SequencerCommitment` | Yes. A test uses data from testnet4 |
+| `Complete` | Payload yes. Public output for the former proof system only |
+| `Aggregate`, `Chunk` | Variants recognised. Chunks are not reassembled |
+| `BatchProofMethodId` | The type in the decoder has different fields from the current format |
+
+The decoder does not verify signatures or proofs.

@@ -1,126 +1,64 @@
 # Decoding Procedure
 
-Step-by-step process for finding and decoding Citrea DA inscriptions from Bitcoin.
+This page describes how to find Citrea's data in Bitcoin blocks and, within the limits stated, how to relate it to BINST contracts.
 
-## 1. Choose a Scanning Strategy
+## From a block to a payload
 
-- **Tip-based** (continuous): scan from last seen block to current tip
-- **Range scan** (investigation): specific block range with `--from`/`--to`
-- **Targeted**: only blocks with `nTx > 1` (many testnet blocks are coinbase-only)
+1. **Obtain the block with witness data**: `getblockhash`, then `getblock` with verbosity 2. Services that omit witness data are unsuitable.
+2. **For each transaction except the coinbase**, compute the wtxid, the double SHA-256 of the serialisation with witness.
+3. **Discard** transactions whose wtxid does not begin with `02 02`.
+4. **Take the script**: the second-to-last witness element of the first input.
+5. **Parse the script** according to the [format](./citrea-da-format.md), concatenating the pushes of the body. A parser must accept direct pushes, `OP_PUSHDATA1` and `OP_PUSHDATA2`.
+6. **Deserialise the body** with Borsh. The first byte selects the variant.
+7. **Check the signer.** Compare the public key with the one published by Citrea for the sequencer or batch prover, and verify the signature. The BINST tools omit this step.
 
-## 2. Fetch the Block
+## Command-line tool
 
-Use `getblockhash(height)` then `getblock(hash)` to get the full block with witness data.
-
-## 3. Filter by wtxid Prefix
-
-For each non-coinbase transaction, compute `wtxid = SHA256d(serialized_tx_with_witness)`. Check if it starts with `0x0202`.
-
-## 4. Extract Tapscript
-
-For script-path spends, the tapscript is the second-to-last witness element: `witness[witness.len() - 2]`.
-
-## 5. Parse Structured Tapscript
-
-Walk pushdata opcodes in order: pubkey → signature → signer → body chunks. Concatenate body chunks.
-
-## 6. Borsh Deserialize
-
-First byte = variant discriminant (0–4). Deserialize to typed `DataOnDa` value.
-
-## 7. Map to Protocol Events
-
-| Variant | What it means |
-|---|---|
-| SequencerCommitment | New L2 batch finalized up to `l2_end_block_number` |
-| Complete | Full ZK batch proof — verify to confirm correctness |
-| Aggregate + Chunk | Large proof assembly instructions |
-| BatchProofMethodId | Security council / method-ID update |
-
-## CLI Usage
-
-### Bitcoin Core mode (local full node)
+The binary is `binst`, in the crate `crates/cli` of BINST-protocol.
 
 ```bash
-# Scan a single block (uses cookie auth by default)
-cargo run --bin citrea-scanner -- --block 127600
+cargo install --git https://github.com/Bitcoin-Institutions/BINST-protocol citrea-scanner
 
-# Scan a range with explicit auth, JSON output
-cargo run --bin citrea-scanner -- --from 127600 --to 127761 --format json \
-  --rpc-user <user> --rpc-pass <pass>
+# Scan testnet4 blocks through a local Bitcoin Core node
+binst scan --block 127747
+binst scan --from 127600 --to 127761 --format json --cookie <path to cookie file>
+
+# Obtain proof outputs from a Citrea node instead of Bitcoin
+binst scan --citrea-rpc https://rpc.testnet.citrea.xyz --block 127848
 ```
 
-### Citrea RPC mode (no Bitcoin node required)
+The second mode is convenient and relies entirely on the Citrea node.
 
-```bash
-# Query batch proofs via Citrea RPC
-cargo run --bin citrea-scanner -- \
-  --citrea-rpc https://rpc.testnet.citrea.xyz \
-  --discover \
-  --factory 0x6a1d2adbac8682773ed6700d2118c709c8ce5000 \
-  --block 127848
+## From a state difference to a contract field
 
-# Manual instance addresses (skip discovery)
-cargo run --bin citrea-scanner -- \
-  --citrea-rpc https://rpc.testnet.citrea.xyz \
-  --factory 0x... --instance 0x... \
-  --from 127840 --to 127850
-```
+A batch proof's public output contains the storage keys that changed and their new values. Contract storage is identified by a hash of the contract's address and slot. A hash cannot be inverted, so a field is found by computing the hashes of all fields of interest and looking them up:
 
-The `--discover` flag crawls the factory contract on-chain:
-`factory.getInstanceCount()` → `factory.allInstances(i)` → instance addresses.
+1. List the addresses of the contracts of interest.
+2. For each, compute the slot of every field according to Solidity's storage layout.
+3. Hash each address and slot in Citrea's manner, and build a table.
+4. Look up each key of the state difference.
 
-## 8. Human-Readable Value Decoding
+Values appear in the state differences in reverse byte order relative to Solidity, with trailing zero bytes removed. The decoder pads and reverses them before interpretation.
 
-Once BINST storage slot changes are identified, raw hex values are automatically
-decoded into human-readable form. Example output from block 127848:
-
-```
-BINSTProcess.templateInscriptionId = "abc123…i0"
-BINSTProcess.creator = 0x8cf6fe5cd0905b6bfb81643b0dcda64af32fd762
-BINSTProcess.stepStates[0] = Completed by 0x8cf6fe5cd0905b6bfb81643b0dcda64af32fd762
-BINSTProcess.currentStepIndex = 4
-BINSTProcess.completed = true
-BINSTProcess.totalSteps = 4
-```
-
-### Supported Solidity types
-
-| Solidity type | Decoded form |
+| Solidity value | Interpretation |
 |---|---|
-| `address` | `0x8cf6fe5c…d762` |
-| `uint256` | `4`, `1774750572` |
-| `bool` | `true` / `false` |
-| `string` (short ≤31 bytes) | `"KYC Verification"` |
-| `string` (long >31 bytes) | `<string, 62 bytes>` |
-| `StepState` (packed struct) | `Completed by 0x8cf6…d762` |
-| `bytes32` | `0x…` hex |
+| `uint256` = 1 | `01 00 … 00` in the state difference |
+| `string` of up to 31 bytes | Contained in the slot |
+| Longer `string` | The slot contains the length. The content is in further slots, which the decoder reports by length only |
 
-### Citrea little-endian word order
+## Coverage
 
-**Key discovery:** Citrea / Sovereign SDK stores EVM storage values in
-little-endian word order — the entire 32-byte slot is byte-reversed compared
-to standard Solidity ABI encoding.
+The decoder contains the storage layouts of the superseded contracts `BINSTDeployer`, `Institution`, `ProcessTemplate` and `ProcessInstance`. It does not contain that of `BINSTProcess`. The option `--discover` begins at the address given with `--deployer` and follows the superseded contracts. It does not accept the current factory.
 
-```
-uint256 value 1:
-  Standard Solidity (BE): 0x00000000…00000001
-  Citrea state trie (LE): 0x01000000…00000000
+For example, the following was obtained from the outputs associated with testnet4 block 127,848, and refers to a superseded contract:
+
+```text
+ProcessInstance.creator          = 0x8cf6fe5cd0905b6bfb81643b0dcda64af32fd762
+ProcessInstance.currentStepIndex = 4
+ProcessInstance.totalSteps       = 4
+ProcessInstance.completed        = true
 ```
 
-The decoder pads to 32 bytes (state diffs may trim trailing LE zeros) and
-reverses before interpreting according to the field's Solidity type.
+Earlier editions showed similar output for `BINSTProcess` and an option `--factory` for the scanner. Neither exists.
 
-### Packed struct layout (StepState)
-
-Solidity packs `uint8 status` + `address actor` right-aligned in one slot:
-
-```
-BE word (after LE→BE reversal):
-  [00 × 11 bytes][actor × 20 bytes][status × 1 byte]
-   ↑ padding      ↑ bytes 11..31    ↑ byte 31
-```
-
-Status: `0` = Pending, `1` = Completed, `2` = Rejected.
-
-See the `binst-protocol/crates/cli/` directory in the [pilot repository](https://github.com/Bitcoin-Institutions/binst-pilot).
+Extending the decoder requires the storage layout of `BINSTProcess`, the discovery of instances from the factory, and support for the current proof format. This work is listed in [Limitations and Open Questions](../protocol/open-questions.md).

@@ -1,50 +1,45 @@
-# Membership & Runes
+# Membership and Roles
 
-## How Membership Works
+*Status: experimental. Reading and verification are implemented; binding and issuing have not been exercised with a wallet. No contract enforces roles.*
 
-Each institution etches a **Rune** on Bitcoin that represents membership. The Rune is a fungible token — holding ≥1 unit means "you are a member."
+## Requirement
 
-```text
-Rune: ACME•MEMBER
-  Divisibility: 0  (whole units only — member or not)
-  Symbol: 🏛
-  Premine: 1  (admin gets the first unit)
-  Terms: cap=1000, amount=1 (admin mints and distributes)
-```
+A third party should be able to verify that an institution awarded a role to a public key, and that the award has not been revoked.
 
-## Operations
+## Mechanism
 
-- **Check membership:** "Does Alice hold ≥1 `ACME•MEMBER`?" — standard Rune indexer query. No L2 needed.
-- **Add member:** Admin sends 1 unit to new member's Bitcoin address.
-- **Remove member:** Admin burns the token via edict, or member sends it back.
-- **Visible:** Members see membership in any Rune-aware wallet (UniSat, SafePal BTC).
+Roles are published as Nostr events, following the badge format of [NIP-58](https://github.com/nostr-protocol/nips/blob/master/58.md), by an issuer key that the institution's holder has designated. The evidence forms a chain:
 
-## Adding a Member (Full Flow)
+| | Statement | Record | Signature |
+|---|---|---|---|
+| 1 | This address holds institution *I* | Bitcoin output | None; read from the Ordinals index |
+| 2 | The holder of *I* designates issuer key *K* | Kind 30078, `d = binst:<I>` | BIP-322, by the holder's address |
+| 3 | *K* defines role *R* | Kind 30009 | BIP-340, by *K* |
+| 4 | *K* awards *R* to member key *M* | Kind 8 | BIP-340, by *K* |
+| 5 | *K* has not revoked the award | Kind 30078, `d = binst:<I>:revoked` | BIP-340, by *K* |
 
-```text
-1. Admin sends 1 INSTITUTION•MEMBER rune to new member's address
-   → member now holds membership token in their Bitcoin wallet
-   → visible in any Rune-aware wallet or indexer
+NIP-58 does not define revocation. The list in row 5 is an addition by BINST.
 
-2. Membership is verifiable on Bitcoin immediately
-   → any Rune indexer can confirm the balance
-   → no L2 interaction required for membership checks
+A client verifies each signature. It does not rely on the relay for the content of an event.
 
-3. L2 state reaches Bitcoin via batch proof
-   → if any L2 process references member activity, it is ZK-proven on Bitcoin
-```
+## Properties
 
-## L1 + L2 Mirroring
+**Transfer.** The client accepts a designation only if it was signed for the address that holds the institution now. When the institution is transferred, the existing roles cease to verify until the new holder signs a designation.
 
-Membership exists in **two places** simultaneously:
+**Completeness.** A client cannot know that it has received every event. A relay that withholds the revocation list makes a revoked role appear valid. Querying several relays reduces this risk and does not remove it.
 
-| Layer | How membership is represented | How to check |
-|---|---|---|
-| **Bitcoin L1** | Rune balance (`ACME•MEMBER ≥ 1`) | Any Rune indexer |
-| **L2 (Citrea)** | On-chain state in ZK batch proof | Batch proof decode |
+**Identity.** A role is awarded to a key. The protocol makes no statement about the person who controls it.
 
-Both representations should be kept in sync. The Bitcoin Rune is the **authoritative** source — if there's a discrepancy, the Rune balance wins.
+**Privacy.** Awards are public and permanent in practice, since relays may retain deleted events.
 
-## Future: Governance Tokens
+**Effect.** A role has no effect on the L2. The application displays roles and does not restrict execution to them.
 
-A separate Rune (e.g., `ACME•VOTE`) with divisibility could represent weighted voting power. Governance becomes a token distribution problem — not a staking competition.
+## Transferable tokens
+
+A badge cannot be passed from one member to another. For memberships that should be transferable, the application includes a prototype in which the holder issues one asset per role on [Arkade](https://arkadeos.com/), and a unit of the asset represents the role.
+
+The prototype runs on signet with a single operator in beta. The operator orders transactions, and its indexer is the source for balances. The label that links an asset to its controlling asset can be written by anyone, so the client establishes the issuer from the owner of the input of the issuing transaction.
+
+## Earlier design
+
+Earlier editions specified membership as the possession of a Rune. That design was not implemented. It is recorded in [Runes: an Unimplemented Membership Design](../bitcoin/runes.md) together with the reasons for replacing it.

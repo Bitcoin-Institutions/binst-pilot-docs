@@ -1,113 +1,47 @@
-# Ordinals — Entity Identity
+# Inscriptions as Entity Records
 
-Every BINST entity is a permanent **Ordinals inscription on Bitcoin**. The inscription is the entity's birth certificate, identity anchor, and metadata carrier.
+## Mechanism
 
-## How It Works
+The [Ordinals protocol](https://docs.ordinals.com/) numbers satoshis in the order in which they are mined and follows them through transactions by a first-in, first-out rule. An inscription is a document placed in the witness of a Taproot script-path spend and associated with the first satoshi of that input. All of this is a convention applied to Bitcoin data by indexers. Bitcoin nodes store the data and enforce the spending of outputs, and know nothing of satoshi numbers or inscriptions.
 
-BINST inscriptions use the Ordinals protocol with these conventions:
+BINST uses three features of the protocol:
 
-- **Metaprotocol** (tag 7) = `"binst"` — filterable by any indexer
-- **Content type** = `application/json`
-- **Metadata** (tag 5) = CBOR-encoded structured data
-- **Parent** (tag 3) = parent inscription ID (provenance chain)
+| Feature | Use |
+|---|---|
+| Inscription content | The JSON body of an entity |
+| Metaprotocol field (tag 7) | The value `binst`, which allows an indexer to select BINST records |
+| Parent field (tag 3) with the spend of the parent | Attribution of a definition to an institution |
 
-## Provenance Hierarchy
-
-Entities form a parent/child tree rooted at the institution inscription:
-
-```text
-Institution "Acme Financial" (root inscription)
- ├── Process Template "KYC Onboarding" (child)
- │    ├── Instance #1 (grandchild)
- │    │    ├── Step 1 executed by Alice (event)
- │    │    └── Step 2 executed by Bob (event)
- │    └── Instance #2
- └── Process Template "Loan Approval"
-```
-
-Anyone running `ord` can verify the full provenance chain — "KYC Onboarding was created by Acme Financial" — without touching any L2.
-
-> **Security note — tag 3 is self-declared, not cryptographic.**
-> Writing tag 3 bytes into the Ordinals envelope requires no private key;
-> any party can claim any parent inscription ID.  The only cryptographically
-> secure provenance proof is the parent sat being **spent as an input of the
-> child's reveal transaction** — that requires the holder's private key.
-> The BINST webapp distinguishes these with a three-level badge system:
-> ⛓ *provenance verified* (sat-spend proven), ✓ *unverified* (tag 3 only),
-> and ⬡ *declared* (JSON field only).
-> See [Provenance & Parent-Child Security](./provenance.md) for the full
-> security model, verification algorithm, and real-world testnet4 examples.
-
-Each entity in the tree gets its **own sat, own UTXO, own vault**. The
-parent-child relationship links them, but each inscription is
-independently held and independently protected. New information about
-an institution (a new process, a completed instance) is always a
-**new child inscription** — never a modification of the parent.
-
-This keeps the institution's root inscription UTXO locked and safe
-while the child tree grows as the institution operates.
-
-## What gets inscribed vs what gets ZK-proven
-
-Not every level of the tree needs its own Ordinals inscription.
-ZK batch proofs already carry all L2 state changes to Bitcoin
-automatically (the sequencer pays, not the user). The practical
-split:
-
-| Level | Ordinals inscription? | Rationale |
-|---|---|---|
-| **Institution** | Yes — always | This IS the identity. Permanent, inscribed once. |
-| **Process Template** | Yes | Proves "this process belongs to this institution" on Bitcoin. Inscribed once, never changes. |
-| **Process Instance** | Optional | Created frequently. L2 state + ZK batch proof is sufficient. |
-| **Step Execution** | No | High-frequency L2 operations. Already ZK-proven via batch proofs. |
-
-The top two levels justify the inscription cost — infrequent,
-high-value, permanent identity. The bottom two are operational data
-better served by the L2 + ZK proof path:
+## Tree of records
 
 ```text
-Institution ─────── Ordinals inscription (identity)
-Process Template ── Ordinals inscription (blueprint)
-Process Instance ── L2 state, verified via ZK batch proofs
-Step Execution ──── L2 state, verified via ZK batch proofs
+Institution                       inscribed
+ ├── Process definition           inscribed, child of the institution
+ │    ├── Instance                contract on the L2, cites the definition
+ │    │    ├── step record        storage and event of that contract
+ │    │    └── step record
+ │    └── Instance
+ └── Process definition
 ```
 
-## Ownership
+Institutions and definitions are inscribed because they are written once and must remain available. Instances and step records are frequent and are kept on the L2. The schema defines inscription types for them, which no tool uses.
 
-The inscription UTXO is controlled by the admin's Bitcoin key. **This key is the canonical authority** — whoever controls this UTXO controls the institution, its child entities, and any L2 contracts bound to it.
+## Properties
 
-- Transfer the UTXO = transfer admin rights (on Bitcoin and all L2s)
-- L2 contracts derive their authority from this key, not the other way around
-- A Bitcoin maximalist holds their institution in their Bitcoin wallet
+**Immutability.** The body of a confirmed inscription cannot be changed. This includes errors.
 
-## Reinscription Policy
+**Persistence.** The body is part of the block's witness data. Every node validates it on receipt. A pruned node discards it later, so retrieving it requires an archival node or an indexer that kept it.
 
-The first inscription is canonical (per Ordinals protocol). Reinscriptions **append** to the history — they do not overwrite:
+**Openness.** Anyone can inscribe any body. The metaprotocol value identifies the format and not the author.
 
-- Inscription 1 (canonical): "Created Acme Financial, admin=pk1"
-- Reinscription 2: "Updated description"
-- Reinscription 3: "Admin transferred to pk2"
+**Non-uniqueness.** Two inscriptions may have identical bodies. They are distinguished by ID, height and holder.
 
-Institutions cannot erase their history. The append-only model matches
-the transparency requirement.
+## Reinscription
 
-**Rule: use child inscriptions for data updates. Reserve reinscription
-for ownership events only** (admin transfer, key rotation). This avoids
-spending the parent inscription's vault UTXO — the riskiest operation
-in the protocol — for routine updates. A new process template is a new
-child, not a reinscription of the institution.
+A satoshi may receive more than one inscription. Ordinals indexers treat the first as the original. Earlier editions proposed using later inscriptions on the same satoshi to record a change of administrator. That use is not implemented, and it is unnecessary for control, which is determined by the output.
 
-## Discovery
+No convention has yet been defined for amending an institution's description or for marking a definition obsolete. A child inscription of the institution would be a suitable carrier, since it shows the holder's consent.
 
-BINST inscriptions are discoverable through standard tooling:
+## Child inscriptions move the parent
 
-- **Ordinals explorers** (ordinals.com, ord.io, Hiro) — search by metaprotocol
-- **Ordinals wallets** (UniSat, SafePal BTC) — shows as an asset
-- **Self-hosted `ord` indexer** — trustless, complete access
-- **No custom BINST software needed for basic discovery**
-
----
-
-See [Mempool Pre-Consolidation](./mempool-consolidation.md) for the rules
-and risk model that apply while a commit/reveal chain is in-flight between
-broadcast and confirmation.
+Publishing a definition spends the institution's output and creates a new one. The institution is therefore not kept in an untouched output, as earlier editions stated. Each publication is an occasion on which a faulty transaction could lose it, and each requires the holder's key to be available for signing. [Commit and Reveal](./mempool-consolidation.md) describes how the transaction is constructed to preserve it.

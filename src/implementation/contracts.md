@@ -1,174 +1,100 @@
 # Smart Contracts
 
-## Architecture: Thin L2, Fat L1
+*Status: implemented on Citrea testnet, not audited. The contracts have no access control and must not hold value.*
 
-BINST follows a **"Thin L2, Fat L1"** architecture. Bitcoin L1 is the
-source of truth for identity (institutions) and definitions (process
-templates). The L2 only holds **execution state**.
+The execution layer consists of two Solidity contracts. Their sources are in [`contracts/process/`](https://github.com/Bitcoin-Institutions/binst-pilot/tree/wip/2026-10-local-work/contracts/process) on the branch `wip/2026-10-local-work` of `binst-pilot`. The `main` branch contains only the superseded contracts.
 
-Two contracts make up the L2 layer:
-
-| Contract | Purpose |
-|---|---|
-| `BINSTProcessFactory` | Thin factory — deploys process instances, indexes by user and template |
-| `BINSTProcess` | Self-contained instance — embedded steps, L1 anchor, migration-ready |
-
-Bitcoin owns identity and definitions; L2 only owns execution.
-
----
-
-## Architecture
-
-### BINSTProcessFactory
-
-A thin factory deployed **once per L2 chain**. Creates self-contained
-process instances and maintains indexing by user and by L1 template.
-
-**Deployed addresses:**
-
-| Network | Address | Chain ID |
+| Contract | Function | Deployment |
 |---|---|---|
-| Citrea testnet | `0x6a1d2adbac8682773ed6700d2118c709c8ce5000` | 5115 |
-| Hardhat local | `0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0` | 31337 |
+| `BINSTProcessFactory` | Creates instances and indexes them | Citrea testnet, `0x6a1d2adbac8682773ed6700d2118c709c8ce5000` |
+| `BINSTProcess` | Holds one instance | One contract per instance |
 
-**Key functions:**
+There is no contract for an institution or a definition.
 
-| Function | Selector | Purpose |
+## BINSTProcessFactory
+
+The factory exists because browser wallets do not readily send the bytecode of a new contract. It is not a registry of authority.
+
+| Function | Selector | Description |
 |---|---|---|
-| `createInstance(string, string[], string[])` | `0x6f794b70` | Deploy a new `BINSTProcess` instance |
-| `getTemplateInstances(string)` | `0xb43bed00` | All instances for a given L1 template inscription ID |
-| `getUserInstances(address)` | `0xfceaae17` | All instances created by an address |
-| `getInstanceCount()` | `0xae34325c` | Total instance count |
-| `allInstances(uint256)` | `0x9b0dc489` | Instance address by global index |
+| `createInstance(string, string[], string[])` | `0x6f794b70` | Deploys an instance. Arguments: inscription ID, step names, action types |
+| `getTemplateInstances(string)` | `0xb43bed00` | Instances that cite an inscription ID |
+| `getUserInstances(address)` | `0xfceaae17` | Instances created by an address |
+| `getInstanceCount()` | `0xae34325c` | Number of instances |
+| `getAllInstances()` | `0x52c228e3` | All instances. Unbounded |
+| `allInstances(uint256)` | `0x9b0dc489` | Instance by index |
 
-**Events:**
+Event: `InstanceCreated(address indexed instance, address indexed creator, string templateInscriptionId, uint256 stepCount)`.
 
-| Event | Topic0 |
-|---|---|
-| `InstanceCreated(address indexed, address indexed, string, uint256)` | `0xa3de24f67beb…0700f` |
+The factory does not validate the inscription ID beyond requiring that it is not empty, and does not relate the steps to it.
 
-### BINSTProcess
+## BINSTProcess
 
-A **self-contained** process instance anchored to a Bitcoin L1
-inscription. Each instance carries its own step definitions — no
-dependency on separate contracts on L2.
+### State
 
-**Why self-contained?** Cross-chain migration. When a partially-executed
-process migrates from Citrea to another L2 (via LayerZero), the
-receiving chain only needs one message:
-
-```
-{templateInscriptionId, steps[], currentStepIndex, stepStates[], creator}
-```
-
-No pre-deployed contracts are required on the destination chain.
-
-**Provenance chain (L2 → L1):**
-```text
-BINSTProcess.templateInscriptionId
-  → look up on Bitcoin (mempool.space / ord indexer)
-  → read inscription body → institution_id, steps, admin pubkey
-  → verify the L1 hierarchy: institution → template → (this instance)
-```
-
-**Key state:**
-
-```solidity
-string public templateInscriptionId;   // L1 anchor — Bitcoin inscription ID
-Step[] public steps;                    // Step definitions (name + actionType)
-address public creator;                 // Who created this instance
-uint256 public currentStepIndex;        // Current step (0-based)
-bool public completed;                  // True when all steps done
-mapping(uint256 => StepState) public stepStates;
-
-// Migration fields (future — Phase 65)
-uint32 public sourceChainId;           // 0 if native, non-zero if migrated
-address public sourceAddress;          // Address on source chain
-```
-
-**Key functions:**
-
-| Function | Selector | Purpose |
+| Variable | Type | Set |
 |---|---|---|
-| `executeStep(uint8, string)` | `0xf16e3a23` | Execute the current step with status + evidence |
-| `currentStepIndex()` | `0x334f45ec` | Read current step index |
-| `completed()` | `0x9d9a7fe9` | Check if all steps are done |
-| `totalSteps()` | `0x6931b3ae` | Total number of steps |
-| `creator()` | `0x02d05d3f` | Address of the instance creator |
-| `templateInscriptionId()` | `0x0270a0b3` | The L1 inscription this instance is anchored to |
+| `templateInscriptionId` | `string` | At creation |
+| `steps` | array of `{ name, actionType }` | At creation |
+| `creator` | `address` | At creation: the caller of the factory |
+| `createdAt` | `uint256` | At creation |
+| `currentStepIndex` | `uint256` | By each completed step |
+| `completed` | `bool` | By the last step |
+| `stepStates` | mapping to `{ status, actor, data, timestamp }` | By each execution |
+| `sourceChainId`, `sourceAddress` | `uint32`, `address` | Never. Reserved for a migration that is not implemented |
 
-**Step status enum:** `0 = Pending`, `1 = Completed`, `2 = Rejected`
+### Functions that change state
 
-**Events:**
+| Function | Selector | Preconditions | Effect |
+|---|---|---|---|
+| `executeStep(uint8 status, string data)` | `0xf16e3a23` | Not completed; status is 1 (`Completed`) or 2 (`Rejected`) | Records the step. Advances if `Completed` |
+| `executeStepWithPayment(string data)` | | Not completed; value greater than zero | Records the step as `Completed` and advances. The value stays in the contract |
 
-| Event | Topic0 |
+Neither restricts the caller.
+
+### Functions that read state
+
+| Function | Selector |
 |---|---|
-| `StepExecuted(uint256 indexed, address indexed, uint8, string)` | `0x5b89aea5…1b82` |
-| `ProcessCompleted(address indexed, uint256)` | *(keccak256 of signature)* |
+| `currentStepIndex()` | `0x334f45ec` |
+| `completed()` | `0x9d9a7fe9` |
+| `totalSteps()` | `0x6931b3ae` |
+| `creator()` | `0x02d05d3f` |
+| `templateInscriptionId()` | `0x0270a0b3` |
+| `getStep(uint256)` | `0x7874888a` |
+| `getStepState(uint256)` | `0xac5b070a` |
 
----
+### Events
 
-## Instance Lifecycle
+`StepExecuted(uint256 indexed stepIndex, address indexed actor, uint8 status, string data)` is emitted for each execution, including rejections. `ProcessCompleted(address indexed instance, uint256 timestamp)` is emitted once. `ProcessMigrated` is declared and never emitted.
+
+### State machine
 
 ```text
-1. Factory deployed once per L2 chain
-   └─ Citrea testnet: 0x6a1d…5000
-
-2. User creates instance from the Execute view
-   └─ factory.createInstance(inscriptionId, stepNames[], stepActionTypes[])
-   └─ InstanceCreated event → instance address parsed from receipt
-   └─ Instance address saved to localStorage and shown in the UI
-
-3. Steps executed sequentially
-   └─ instance.executeStep(Completed, evidenceData)
-   └─ StepExecuted event emitted per step
-   └─ currentStepIndex advances; UI reloads state from contract
-
-4. Process completes
-   └─ instance.completed == true after final step
-   └─ ProcessCompleted event emitted
-
-5. Bitcoin settlement (automatic — no user action)
-   └─ Soft Confirmation: sequencer signs the L2 block (~instant)
-   └─ Committed: sequencer commitment inscribed on Bitcoin
-   └─ Proven: ZK batch proof inscribed on Bitcoin
-   └─ All L2 state is now part of the Bitcoin permanent record
-
-6. Migration (future — Phase 65)
-   └─ LayerZero _lzSend() carries full state to destination L2
-   └─ Destination deploys new BINSTProcess pre-loaded with state
+             executeStep(Rejected)
+                 ┌───────┐
+                 ▼       │
+created ──►  step i pending ──executeStep(Completed)──►  step i+1 pending … ──►  completed
 ```
 
-### Bitcoin Settlement Finality
+A rejection leaves the instance at the same step. Because a later record overwrites the earlier one in `stepStates`, the full history is available from the events only.
 
-Every L2 transaction goes through three finality stages before reaching
-Bitcoin permanence:
+## Known defects
 
-| Stage | Meaning | Verification |
+| Defect | Severity for use with value | Remedy |
 |---|---|---|
-| **Soft Confirmation** | Sequencer has ordered the tx in an L2 block | Transaction receipt |
-| **Committed** | Sequencer commitment inscribed on Bitcoin | `citrea_getLastCommittedL2Height` |
-| **Proven** | ZK proof of correct execution inscribed on Bitcoin | `citrea_getLastProvenL2Height` |
+| No access control on execution | Critical | A new contract that authorises callers |
+| Funds sent with a step cannot be withdrawn | High | A new contract with a defined recipient, or removal of the function |
+| `executeStepWithPayment` does not check that the step is of type `payment` or the amount | Medium | As above |
+| Steps are not related to the inscription | High | Comparison by the client; a commitment to the steps in a new contract |
+| Rejection does not end an instance | A question of design | To be specified |
 
-The webapp tracks these stages per-transaction (instance creation and
-each step execution) and displays finality badges in the Execute view.
-See [ZK Batch Proofs](../bitcoin/batch-proofs.md) for the full model.
+The deployed contracts are not upgradeable. Each remedy requires a new factory, and does not affect existing instances.
 
----
+## Compilation
 
-## EVM Configuration
+Solidity 0.8.24, target `shanghai`, optimiser enabled with 50 runs. Citrea has since adopted the rules of Ethereum's Prague upgrade, with differences, so a later target is possible. The choice of `shanghai` is conservative. Earlier editions stated that Citrea does not support Cancun; this is no longer accurate, with the exception of blob transactions and the point-evaluation precompile.
 
-Citrea does not support Cancun opcodes. Target **Shanghai**:
+## Superseded contracts
 
-```typescript
-solidity: {
-  version: "0.8.24",
-  settings: { evmVersion: "shanghai", optimizer: { enabled: true, runs: 200 } }
-}
-```
-
-## Solidity Tests
-
-24 tests in `test/BINSTPilot.ts` (Hardhat 3, `node:test`):
-- 10 active contract tests (BINSTProcessFactory, BINSTProcess)
-- 14 additional tests covering extended contract lifecycles
+`BINSTDeployer`, `Institution`, `ProcessTemplate` and `ProcessInstance` represented the whole hierarchy on the L2, with members, administrators and a function to transfer administration. They were replaced so that identity and definitions would be recorded on Bitcoin only. They remain deployed on Citrea testnet, and the decoder and part of the scripts still refer to them.

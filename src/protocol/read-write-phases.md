@@ -1,77 +1,39 @@
-# Read/Write Phase Model
+# Operations and Where They Are Recorded
 
-## Two Transaction Domains
+Each operation is recorded by one kind of transaction or signed message. The table lists all operations of the pilot.
 
-BINST operations happen in two independent domains:
+| Operation | Recorded in | Signed by | Paid by | Status |
+|---|---|---|---|---|
+| Create an institution | Bitcoin: commit and reveal | Wallet (commit); one-time key (reveal) | The creator | Implemented |
+| Publish a definition | Bitcoin: commit and reveal | Wallet (commit, and the parent input of the reveal); one-time key (reveal) | The holder | Implemented |
+| Transfer an institution | Bitcoin: one transaction | The holder's wallet | The holder | Possible with any wallet that manages inscriptions; no dedicated function in the application |
+| Create an instance | L2: `createInstance` | Any EVM account | The caller | Implemented |
+| Execute a step | L2: `executeStep` | Any EVM account | The caller | Implemented |
+| Bind an issuer key | Nostr event with a BIP-322 signature | The holder's Bitcoin key and the issuer's Nostr key | Not applicable | Experimental |
+| Define, award or revoke a role | Nostr event | The issuer's Nostr key | Not applicable | Experimental |
 
-1. **Bitcoin transactions** — deliberate, user-initiated actions that create or transfer identity (inscriptions, runes)
-2. **L2 transactions** — EVM transactions on the processing delegate for institutional logic
+Two consequences follow.
 
-These domains are **decoupled**. A Bitcoin inscription and an L2 process instance are separate operations that can happen in any order. The batch proof that anchors L2 state to Bitcoin happens **automatically** — the user doesn't trigger it.
+**Two kinds of key are in use.** Identity is controlled by a Bitcoin key and execution by EVM accounts. No record links them. The Citrea precompile for BIP-340 signatures would allow a contract to verify the Bitcoin key directly; this is [proposed](./step-catalog.md#verification-by-a-contract).
 
-```text
-USER ACTION           L2 (Citrea)                    Bitcoin
-─────────────────────────────────────────────────────────────
-Inscribe Institution  (nothing on L2)                ← ordinal inscription
-                                                        (user-initiated)
+**The networks are independent.** No operation spans both. If a Bitcoin reveal fails after an instance was created, or the reverse, nothing is rolled back.
 
-Inscribe Template     (nothing on L2)                ← child inscription
-                                                        (linked to institution)
+## Data that reaches Bitcoin without the user's action
 
-Create Instance       → factory.createInstance()      (nothing yet)
-                      → BINSTProcess deployed on L2
+Citrea's sequencer publishes commitments to L2 blocks, and its batch prover publishes proofs with state differences. Citrea pays for these transactions, and recovers the cost through the L1 component of L2 fees. A BINST user does not sign or broadcast them.
 
-                      ... L2 batches state ...     
-                      
-                      → batch proof inscribed          ← Bitcoin DA write
-                                                         (automatic, not 
-                                                          user-initiated)
+These transactions contain no BINST identifier. Finding the data of a given instance requires the procedure in [Decoding Procedure](../bitcoin/decoding-procedure.md).
 
-Execute Steps         → instance.executeStep()        (nothing yet)
-                      → step state updated on L2
+## Reading
 
-                      ... L2 batches state ...
+| Question | Source | Default in the application | Independent alternative |
+|---|---|---|---|
+| Who holds the institution? | Ordinals index | UniSat, through a proxy | Own `ord` |
+| Which definitions did it publish? | Ordinals index | UniSat | Own `ord` |
+| What does an inscription contain? | Bitcoin witness data | UniSat | Own `ord` or Bitcoin node |
+| Which instances cite a definition? | Factory contract | Citrea's public RPC | Own Citrea node |
+| What is the state of an instance? | Instance contract | Citrea's public RPC | Own Citrea node |
+| Is the L2 block committed or proven? | Citrea RPC | Citrea's public RPC | Own Citrea full node |
+| Who has a role? | Nostr relays | Three public relays | Other relays; own relay |
 
-                      → batch proof inscribed          ← Bitcoin DA write
-```
-
-## Write Phases (User-Initiated Transactions)
-
-| Action | Where | Who pays / signs |
-|---|---|---|
-| Inscribe institution | Bitcoin (ordinal) | User, BTC wallet |
-| Inscribe process template | Bitcoin (ordinal, child) | User, BTC wallet |
-| Etch membership Rune | Bitcoin (rune) | User, BTC wallet |
-| Send Rune to member | Bitcoin (rune) | Admin, BTC wallet |
-| Create process instance | Citrea (EVM) | Admin, EVM wallet |
-| Execute step | Citrea (EVM) | Authorized user, EVM wallet |
-
-## Automatic (No User Action)
-
-| Action | Where | Who pays |
-|---|---|---|
-| ZK batch proof | Bitcoin DA | Citrea sequencer (periodic, async) |
-
-The user does **not** create a Bitcoin transaction when they interact with Citrea. The batch proof is automatic — the sequencer batches L2 state changes and inscribes the ZK proof on Bitcoin periodically. The user doesn't trigger it or pay for it.
-
-## Read Phases (Free)
-
-| Action | Where | Cost |
-|---|---|---|
-| Verify membership | Citrea (EVM view call) | Free |
-| Check process state | Citrea (EVM view call) | Free |
-| Verify inscription exists | Bitcoin (indexer query) | Free |
-| Verify batch proof | Bitcoin DA (decode) | Free |
-
-## Wallet UX
-
-### Current: Two Wallets
-
-- **Bitcoin wallet** (UniSat, SafePal BTC) — for inscriptions and runes
-- **EVM wallet** (MetaMask, SafePal EVM) — for L2 transactions
-
-The Schnorr precompile on Citrea (`0x5a`) means contracts *can verify* Bitcoin Schnorr signatures, but the current flow requires both wallets.
-
-### Future: Single Bitcoin Wallet
-
-Account abstraction or Schnorr-verified sessions will allow the user to sign once with their Bitcoin key, and an AA layer submits to the L2. One wallet, one identity.
+Reading requires no wallet and costs nothing beyond access to the source.

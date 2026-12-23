@@ -1,91 +1,70 @@
-# ZK Batch Proofs — Computational Integrity
+# L2 Data on Bitcoin
 
-The L2 (Citrea) periodically writes **ZK batch proofs** to Bitcoin — mathematical guarantees that every state transition was computed correctly.
+Citrea publishes three kinds of data to Bitcoin: commitments to its blocks, proofs that the blocks were executed correctly, and the resulting differences in state. This page describes what they establish for a BINST instance, and for whom.
 
-## How It Works
+## What Bitcoin does and does not check
 
-1. Every BINST transaction lives in a Citrea L2 block
-2. The sequencer inscribes **Sequencer Commitments** (Merkle roots) on Bitcoin — pins ordering
-3. The batch prover inscribes **ZK proofs** (Groth16 via RISC Zero) on Bitcoin with state diffs — proves correctness
-4. Anyone with a Bitcoin node can **reconstruct the entire L2 state** including all BINST data
+Citrea's data is placed in the witness of ordinary Bitcoin transactions. Bitcoin nodes check that those transactions are valid. They do not interpret the data and do not verify the proofs. An invalid proof can be included in a block.
 
-## Finality Levels
+The proofs are verified by Citrea's full nodes, and recursively by its light-client circuit. The statement "verified on Bitcoin", used in earlier editions, was incorrect. The accurate statement is: *published on Bitcoin, verified by those who run the verifier*.
 
-| Level | What happens | How to verify | Trust assumption |
-|---|---|---|---|
-| **Soft Confirmation** | Sequencer signs the L2 block | Transaction receipt | Trust sequencer |
-| **Committed** | Sequencer commitment inscribed on Bitcoin | `citrea_getLastCommittedL2Height` | Bitcoin consensus + sequencer honesty |
-| **ZK-Proven** | ZK batch proof inscribed on Bitcoin | `citrea_getLastProvenL2Height` | Bitcoin consensus + math only |
+## Stages of an L2 block
 
-Each BINST process step execution progresses through these three levels
-automatically — no user action required. The webapp tracks and displays
-the finality stage of each transaction (instance creation + each step)
-in the Execute view's finality card.
+| Stage | Condition | What it rests on |
+|---|---|---|
+| Soft confirmation | The sequencer has included the transaction in a signed L2 block | The sequencer. It could still publish a different order |
+| Committed | A commitment covering the block is confirmed on Bitcoin | Bitcoin, for the order. The correctness of execution can be checked by anyone who re-executes the block |
+| Proven | A batch proof covering the commitment is confirmed on Bitcoin and accepted by a full node | The proof system, and the node that performed the verification |
 
-### Querying finality programmatically
+A Citrea full node reports the last committed and proven heights:
 
 ```text
-# Get the last committed and proven L2 heights
-citrea_getLastCommittedL2Height  →  { height, idx }
-citrea_getLastProvenL2Height     →  { height, idx }
-
-# Get the block number for a specific tx
-eth_getTransactionReceipt(txHash)  →  receipt.blockNumber
-
-# Classification:
-if tx_block <= proven_height    →  "Proven"     (green)
-if tx_block <= committed_height →  "Committed"  (blue)
-otherwise                       →  "Soft Confirmation" (yellow)
+citrea_getLastCommittedL2Height  →  { height, commitment_index }
+citrea_getLastProvenL2Height     →  { height, commitment_index }
 ```
 
-### Event log recovery
+A client that asks someone else's node relies on that node's answer. The BINST application asks Citrea's public endpoint by default.
 
-When the webapp loads an instance that was created before finality
-tracking was added, it recovers tx hashes by scanning on-chain event
-logs from the factory (`InstanceCreated`) and instance (`StepExecuted`)
-contracts, using `eth_getLogs` in 1000-block chunks scanning backwards
-from the current block.
+A sequencer commitment consists of the Merkle root of the hashes of the L2 blocks it covers, an index and the number of the last block. It fixes which blocks were produced. Its content is a hash, and does not reveal the state of an instance.
 
-## BitVM2 and the Clementine Bridge
+## Validity proofs on a test network
 
-Citrea's **Clementine Bridge** implements **BitVM2** — a trust-minimized
-fraud-proof system that secures the BTC ↔ cBTC peg:
+Citrea's software distinguishes a proof from a *mock proof*, which carries the output of the computation without evidence that it was performed. Mock proofs are rejected on mainnet and permitted on test networks. The stage "proven" on Citrea testnet, where the BINST contracts are deployed, therefore does not imply that a cryptographic proof was produced.
+
+## Change of proof system, November 2026
+
+Citrea's *Pomelo* upgrade replaced the RISC Zero proof system with SP1. According to the [source](https://github.com/chainwayxyz/citrea/blob/nightly/crates/primitives/src/forks.rs), it applies from:
+
+| Network | L2 height | Approximate date |
+|---|---|---|
+| Testnet | 34,143,000 | 19 November 2026 |
+| Mainnet | 15,759,000 | 25 November 2026 |
+
+Three consequences concern BINST.
+
+1. Descriptions of the proofs as RISC Zero Groth16 receipts apply to earlier heights only. Current proofs are Groth16 proofs produced with SP1.
+2. The format of the published proof changed. `citrea-decoder` looks for the public output behind an eight-byte length field, as in the former format; the new one uses four bytes. The decoder therefore does not extract the state differences of current proofs from Bitcoin data. Sequencer commitments are unaffected.
+3. A Citrea full node of version 3 does not re-verify the earlier RISC Zero proofs. It accepts those published before a configured Bitcoin height on the signature of the batch prover. Independent verification of that period requires synchronising with version 2 first ([documentation](https://github.com/chainwayxyz/citrea/blob/nightly/docs/finality-tracking.md)).
+
+## What a reader can establish about an instance
+
+| Statement | How | With BINST tools? |
+|---|---|---|
+| The instance has this state, according to node *N* | Query the contract through *N* | Yes |
+| The L2 block of a step is committed | Ask a full node, or decode the commitment from Bitcoin | Yes |
+| The state follows from valid execution | Run a Citrea full node | No. Requires Citrea's software |
+| The same, from Bitcoin data alone | Verify the batch proof, then locate the contract's storage in the state differences | No. The proof is not verified, and the storage layout of the current contract is not supported |
+
+## Reading commitments from the application
+
+The application compares the L2 height of a transaction with the two heights reported by the node:
 
 ```text
-Operator posts assertion about L2 state on Bitcoin
-  ├─ No challenge within timeout → assertion accepted (optimistic case)
-  └─ Challenger disputes → operator must reveal intermediate steps
-       ├─ Operator correct → challenger loses bond
-       └─ Operator wrong  → operator's bond slashed on Bitcoin L1
+height ≤ last proven      →  Proven
+height ≤ last committed   →  Committed
+otherwise                 →  Soft confirmation
 ```
 
-**Trust model:** 1-of-N honesty — only **one** honest verifier is needed
-to catch fraud. This is stronger than multisig bridges (which require
-M-of-N honesty) and weaker only than a native Bitcoin covenant (which
-requires zero trust beyond Bitcoin consensus).
+## See also
 
-### Why BitVM2 matters for BINST
-
-Every `BINSTProcess.executeStep()` call on Citrea is:
-
-1. **Soft-confirmed** by the sequencer (~instant)
-2. **Committed** to Bitcoin via sequencer commitment inscription
-3. **ZK-proven** on Bitcoin via batch proof inscription
-4. **Bridge-secured** by BitVM2 fraud proofs (for any BTC ↔ cBTC flows)
-
-This means a completed BINST process instance has its execution
-integrity guaranteed by ZK math on Bitcoin — and any BTC liquidity
-involved is secured by BitVM2's fraud-proof mechanism. The institution's
-identity (inscription) and the execution proof (ZK batch) both live on
-Bitcoin L1.
-
-## Why This Matters for BINST
-
-Process instance state reaches Bitcoin via batch proof. This means:
-
-- A second L2 can verify process execution by **reading Bitcoin DA** — no messaging protocol needed
-- The `binst-protocol` CLI can reconstruct which steps were executed, by whom, at what timestamp
-- Cross-chain execution verification is **trustless** — it goes through Bitcoin, not through any relay
-- The Execute view shows real-time finality progression for every transaction
-
-See: [Citrea DA Format](./citrea-da-format.md) · [Decoding Procedure](./decoding-procedure.md)
+[Citrea Transaction Format](./citrea-da-format.md) and [Decoding Procedure](./decoding-procedure.md) describe the data in detail.
