@@ -14,6 +14,8 @@ The output is an ordinary Taproot output of the holder's wallet. The following w
 2. **Consolidation.** Merging outputs places the satoshi in a larger output, from which a later payment may send it elsewhere.
 3. **Incorrect ordering.** In a transaction with several inputs, the satoshi may fall into another output or into the fee.
 
+4. **Funding by the application itself.** When it funds a commit, the application excludes outputs of 546 sat or less and the current parent. With the default indexer it does not detect another inscription in a larger output, such as one created by `ord` with its default of 10,000 sat. With an own `ord` server it checks each output.
+
 Taproot does not prevent any of these when the output is spendable by a single key, which is the case in the pilot. Earlier editions stated that the output was guarded by a script. It is not. See [Spending Policies for the Inscription](./taproot-vault.md).
 
 ## Precautions

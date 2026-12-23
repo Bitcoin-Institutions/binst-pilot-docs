@@ -9,6 +9,7 @@ This page states which features of the Taproot upgrade (BIPs [340](https://githu
 | Taproot outputs | 341 | Commit outputs; outputs that carry inscriptions |
 | Key-path spend | 341 | Funding of the commit; spend of the parent; transfer of the institution |
 | Script-path spend | 341 | Publication of the envelope in the reveal |
+| NUMS internal key | 341 | Commit outputs created before 17 November 2026, including those of the two inscriptions cited in this book. Later commits use a one-time key |
 | Single-leaf script tree | 341 | The envelope is the only leaf |
 | Schnorr signatures | 340 | All inputs |
 | Tapscript | 342 | The leaf `<key> OP_CHECKSIG` followed by the envelope |
@@ -19,7 +20,7 @@ The envelope is placed in an unexecuted branch (`OP_FALSE OP_IF`). BIP 342 remov
 
 | Feature | BIP | Use |
 |---|---|---|
-| NUMS internal key | 341 | Removes the key path |
+| NUMS internal key in an output that holds an inscription | 341 | Removes the key path |
 | Tree with two leaves | 341 | Admin path and committee path. Only the leaf that is used is published |
 | `OP_CHECKSIGADD` | 342 | Two of three signatures |
 | `OP_CHECKSEQUENCEVERIFY` | 112 | Minimum age of the output |

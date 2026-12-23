@@ -46,7 +46,7 @@ The choice of L2 is not part of the data model: inscriptions contain no required
 | Check a batch proof | A Citrea full node | The state transition followed Citrea's rules |
 | Check a step's evidence | The reader, with the application or their own tool | Depends on the [step type](./step-catalog.md) |
 
-Of these, the BINST tools perform the first three and part of the last. They rely on a Citrea node for the fourth and fifth.
+The BINST tools do not perform the first three themselves: they query an indexer and an L2 node and display the answers. They can read commitments from Bitcoin without a Citrea node, but do not check that a given L2 block belongs to a commitment's Merkle tree. They do not perform the fifth. They perform part of the last.
 
 ### The Clementine bridge
 

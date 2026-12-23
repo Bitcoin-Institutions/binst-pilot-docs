@@ -24,7 +24,7 @@ Institution                       inscribed
  └── Process definition
 ```
 
-Institutions and definitions are inscribed because they are written once and must remain available. Instances and step records are frequent and are kept on the L2. The schema defines inscription types for them, which no tool uses.
+Institutions and definitions are inscribed because they are written once and must remain available. Instances and step records are frequent and are kept on the L2. The schema defines inscription types for them, which the pilot does not use.
 
 ## Properties
 

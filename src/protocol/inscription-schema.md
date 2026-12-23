@@ -41,7 +41,7 @@ The schema also permits CBOR metadata (tag 5). No BINST tool writes it.
 
 An institution is the root of its own tree. There is no common BINST root inscription; earlier documents that describe one do not match the implementation.
 
-The last three types were designed for recording execution on Bitcoin. In the pilot, execution is recorded on the L2 and no tool inscribes them.
+The last three types were designed for recording execution on Bitcoin. In the pilot, execution is recorded on the L2 and they are not used. One script, `inscribe-binst.ts`, can print the `ord` command for a `process_instance`; no tool inscribes the other two.
 
 ## Institution
 

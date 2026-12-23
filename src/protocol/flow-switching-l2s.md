@@ -13,7 +13,7 @@ A new L2 can be adopted for *new* instances by deploying the factory there. Inst
 The state of an instance is held by its contract. If the L2 is unavailable:
 
 - the instance cannot continue;
-- its history can be read only from a node that retained it, or reconstructed from the state differences that Citrea published on Bitcoin. The reconstruction is possible in principle. The BINST decoder does not support the current contract, so it is not possible with existing BINST tools.
+- its history can be read only from a node that retained it. Its latest state could also be reconstructed from the state differences that Citrea published on Bitcoin. Events are not part of those differences, and a value replaced within the range of one proof does not appear, so rejections that were later replaced may be lost. The reconstruction is possible in principle. The BINST decoder does not support the current contract, so it is not possible with existing BINST tools.
 
 ## Why migration is not a matter of copying state
 

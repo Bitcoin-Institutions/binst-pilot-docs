@@ -50,7 +50,7 @@ What it does not enforce, by omission:
 | Any account may call either function | A stranger can advance or complete an instance |
 | `data` is not examined | A step may be marked complete without evidence |
 | `Rejected` does not advance the index or stop the instance | A rejected step may be executed again. The later record replaces the earlier one in storage; the earlier one remains in the event log |
-| Bitcoin sent with `executeStepWithPayment` cannot be withdrawn | There is no function to release it. Funds sent this way are locked permanently |
+| cBTC sent with `executeStepWithPayment` cannot be withdrawn | There is no function to release it. Funds sent this way are locked permanently |
 
 These are properties of a pilot contract on a test network. It must not be used where the outcome of a process has value.
 
@@ -62,7 +62,7 @@ The relation between the two records can be summarised as follows. Let *D* be th
 - If *C* ≠ *D*, it does not, whatever ID it cites.
 - In neither case does the instance show that the institution took part.
 
-The application shows the instances that cite a definition, and does not yet report whether *C* = *D*.
+The application shows the instances that cite a definition, and does not yet report whether *C* = *D*. It labels each record with the step name from *D*. If the two differ, records appear under names that the contract does not contain.
 
 ## Settlement
 

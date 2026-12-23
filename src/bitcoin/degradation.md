@@ -7,7 +7,7 @@ This page considers the loss of each element on which an institution depends. It
 | | |
 |---|---|
 | Unaffected | Institution, definitions, control, roles |
-| Lost | The ability to continue existing instances. Their history, unless a node retained it or it is reconstructed from Citrea's data on Bitcoin |
+| Lost | The ability to continue existing instances. Their history, unless a node retained it. The latest state can in principle be reconstructed from Citrea's data on Bitcoin; events cannot |
 | Recovery | New instances on another EVM network after deploying the contracts there. Existing instances are not transferable |
 
 ## Loss of the holder's key

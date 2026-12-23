@@ -9,7 +9,7 @@
 
 ## Procedure
 
-1. **Compose the body.** The application builds the JSON document from the name and optional description, and sets `admin` to the x-only key of the creator's address.
+1. **Compose the body.** The application builds the JSON document from the name and optional description, and sets `admin` to the creator's x-only public key. This is the internal key; the address contains the output key derived from it.
 2. **Generate a reveal key.** A key is generated for this inscription only. It serves as the signing key of the script leaf and as the internal key of the commit output.
 3. **Build the commit.** The commit pays to a Taproot output whose script tree contains the envelope. Its value is the reveal fee plus 546 sat.
 4. **Build the reveal.** The reveal spends the commit output and pays 546 sat to the creator's address.

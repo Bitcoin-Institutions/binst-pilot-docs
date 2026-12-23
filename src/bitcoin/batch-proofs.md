@@ -33,16 +33,16 @@ Citrea's software distinguishes a proof from a *mock proof*, which carries the o
 
 ## Change of proof system, November 2026
 
-Citrea's *Pomelo* upgrade replaced the RISC Zero proof system with SP1. According to the [source](https://github.com/chainwayxyz/citrea/blob/nightly/crates/primitives/src/forks.rs), it applies from:
+With version 3, Citrea replaced the RISC Zero proof system with SP1. The change of proofs is fixed at a Bitcoin block. The new execution rules, called *Pomelo*, take effect later, at an L2 height. Both are given in Citrea's source ([cut-off](https://github.com/chainwayxyz/citrea/blob/nightly/crates/primitives/src/risc0_cutoff.rs), [activation](https://github.com/chainwayxyz/citrea/blob/nightly/crates/primitives/src/forks.rs)):
 
-| Network | L2 height | Approximate date |
-|---|---|---|
-| Testnet | 34,143,000 | 19 November 2026 |
-| Mainnet | 15,759,000 | 25 November 2026 |
+| Network | Last Bitcoin block with RISC Zero proofs | Last L2 block they cover | Pomelo rules from L2 block |
+|---|---|---|---|
+| Testnet | 161,766 (about 16 November 2026) | 33,985,925 | 34,143,000 (about 19 November) |
+| Mainnet | 977,169 (about 23 November 2026) | 15,656,000 | 15,759,000 (about 25 November) |
 
 Three consequences concern BINST.
 
-1. Descriptions of the proofs as RISC Zero Groth16 receipts apply to earlier heights only. Current proofs are Groth16 proofs produced with SP1.
+1. Descriptions of the proofs as RISC Zero Groth16 receipts apply to earlier heights only. Current proofs are Groth16 proofs produced with SP1 or, on test networks, possibly mock proofs.
 2. The format of the published proof changed. `citrea-decoder` looks for the public output behind an eight-byte length field, as in the former format; the new one uses four bytes. The decoder therefore does not extract the state differences of current proofs from Bitcoin data. Sequencer commitments are unaffected.
 3. A Citrea full node of version 3 does not re-verify the earlier RISC Zero proofs. It accepts those published before a configured Bitcoin height on the signature of the batch prover. Independent verification of that period requires synchronising with version 2 first ([documentation](https://github.com/chainwayxyz/citrea/blob/nightly/docs/finality-tracking.md)).
 

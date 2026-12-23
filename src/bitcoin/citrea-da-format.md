@@ -33,7 +33,7 @@ The input that spends the output has exactly three witness elements: signature, 
 
 ## Recognition
 
-The publisher varies the nonce until the witness transaction ID (wtxid) begins with the bytes `02 02`. A scanner can therefore discard most transactions by computing one hash. The prefix is not proof of origin: about one transaction in 65,536 has it by chance, and anyone can search for it. Origin is established by the signature and the public key of the signer.
+The publisher varies the nonce until the witness transaction ID (wtxid) begins with the bytes `02 02` in the order in which the hash is computed. Explorers and Bitcoin Core print the bytes in reverse, so the displayed value ends in `0202`. A scanner can therefore discard most transactions by computing one hash. The prefix is not proof of origin: about one transaction in 65,536 has it by chance, and anyone can search for it. Origin is established by the signature and the public key of the signer.
 
 ## Coverage by `citrea-decoder`
 
@@ -41,7 +41,8 @@ The publisher varies the nonce until the witness transaction ID (wtxid) begins w
 |---|---|
 | `SequencerCommitment` | Yes. A test uses data from testnet4 |
 | `Complete` | Payload yes. Public output for the former proof system only |
-| `Aggregate`, `Chunk` | Variants recognised. Chunks are not reassembled |
-| `BatchProofMethodId` | The type in the decoder has different fields from the current format |
+| `Aggregate` | Yes. The chunks it refers to are not reassembled |
+| `Chunk` | No. The parser expects a signature and a public key in every variant. A chunk has neither, so its first two pushes are misread and its body is truncated |
+| `BatchProofMethodId` | No, for the same reason. The type in the decoder also has different fields from the current format |
 
 The decoder does not verify signatures or proofs.

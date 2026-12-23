@@ -2,7 +2,7 @@
 
 ## Summary
 
-An adversary with a quantum computer large enough to compute discrete logarithms on secp256k1 could take control of any institution. BINST offers no protection against it, and cannot with the output types that Bitcoin provides today. Earlier editions concluded that the use of a NUMS point reduced the exposure. That conclusion was wrong and is corrected below.
+An adversary with a quantum computer large enough to compute discrete logarithms on secp256k1 could take control of any institution. BINST offers no protection against it. The output types that Bitcoin provides today allow at most a partial one. Earlier editions concluded that the use of a NUMS point reduced the exposure. That conclusion was wrong and is corrected below.
 
 ## Threat
 
@@ -25,7 +25,7 @@ Shor's algorithm computes discrete logarithms in polynomial time on a sufficient
 | L2 accounts | From the first transaction | Forged L2 transactions |
 | Bodies of confirmed inscriptions | None. Protected by hashing and proof of work | None by this route |
 
-A Taproot output contains its output key `Q` in the clear. BIP 360 accordingly lists Taproot among the output types vulnerable to long exposure.
+A Taproot output contains its output key `Q` in the clear. BIP 360 accordingly lists Taproot among the output types vulnerable to long exposure. Older types that contain only a hash, such as P2WPKH and P2WSH, are not vulnerable to long exposure until their first spend reveals a key. An institution held in a fresh output of such a type after every spend would be exposed only briefly. The pilot does not do this, and the arrangement has not been designed.
 
 ## Why a NUMS internal key does not help
 

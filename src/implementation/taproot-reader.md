@@ -7,11 +7,11 @@ The repository [BINST-protocol](https://github.com/Bitcoin-Institutions/BINST-pr
 | `binst-inscription` | Parses envelopes and bodies of BINST inscriptions, versions 0 and 1 | Implemented |
 | `binst-btc` | Builds commit and reveal transactions | Implemented, with a defect in the position of the parent on `main` |
 | `binst-evm` | Encodes and decodes contract calls; JSON-RPC client | Implemented for `BINSTProcess` and its factory |
-| `citrea-decoder` | Parses Citrea's data in Bitcoin transactions | Implemented for commitments, and for proofs of the former proof system |
+| `citrea-decoder` | Parses Citrea's data in Bitcoin transactions | Implemented for commitments and aggregates, and for proofs of the former proof system. [Chunks and method identifiers](../bitcoin/citrea-da-format.md#coverage-by-citrea-decoder) are not parsed |
 | `binst-decoder` | Relates state differences to contract fields; compiles spending policies | Implemented for the superseded contracts |
 | `citrea-scanner` (directory `cli`) | Command-line tool `binst` | Implemented |
 
-The library crates can be built for WebAssembly and are used by the web application. No crate verifies a validity proof, and none verifies the signatures on Citrea's payloads.
+The web application uses `binst-inscription` and `binst-decoder`. It has its own transaction builder and contract encoder. No crate verifies a validity proof, and none verifies the signatures on Citrea's payloads.
 
 ## Command-line tool
 

@@ -58,9 +58,9 @@ Where no field is available, the evidence shows that *an* invoice was paid, and 
 
 ## What the application reports
 
-The application marks a step as verified only if the evidence is bound to that step and to the counterparty named in the definition, and if it has checked every part of that binding itself. In all other cases it reports the step as unchecked and gives the reason.
+The application reports one of three results for a step: verified, unchecked with the reason, or wrong. For four of the types that can be verified, the evidence must be bound to that step of that instance and to the counterparty that the definition names, and the application checks every part of the binding. The fifth, `ln.preimage-reveal`, is weaker: it shows only that someone knows the preimage of a hash fixed in the definition. Once published, the same preimage satisfies that step in every instance of the definition.
 
-As of 16 December 2026, five types can reach the verified state: `ln.bolt11-pay`, `nostr.nwc-pay`, `ln.preimage-reveal`, `ln.lnurl-auth` when the definition fixes the linking key, and `nostr.zap`. For the others, a role is not yet resolved to a key, or data from Bitcoin or a mint is not yet fetched independently.
+As of 16 December 2026, five types can reach the verified state: `ln.bolt11-pay`, `nostr.nwc-pay`, `ln.preimage-reveal`, `ln.lnurl-auth` when the definition fixes the linking key, and `nostr.zap`. Of the remaining 31, four show that an invoice was paid but carry nothing that relates it to the step (`ln.lnurl-pay`, `cashu.mint`, `cashu.melt`, `fedimint.ln-pay`). Fourteen are not checked by the application at all. For the others, a role is not yet resolved to a key, or data from Bitcoin or a mint is not yet fetched independently.
 
 The verified state concerns the evidence. It does not show that the actor was authorised by the institution.
 

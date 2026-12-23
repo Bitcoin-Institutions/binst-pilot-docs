@@ -17,7 +17,7 @@ The repository `binst-pilot` contains TypeScript scripts that were used to demon
 
 ## Execution
 
-The scripts require the packages listed in `package.json`.
+The scripts require the packages listed in `package.json`. `taproot-vault.ts` also imports `@noble/curves`, `@noble/hashes` and `@scure/base`, which are not listed there.
 
 ```bash
 npm install

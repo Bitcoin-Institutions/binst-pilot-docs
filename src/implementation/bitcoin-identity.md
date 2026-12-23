@@ -1,6 +1,6 @@
 # The BitcoinIdentity Type
 
-`binst-decoder` attaches a `BitcoinIdentity` to each entity that it decodes. The type collects the identifiers by which an entity may be known on different networks.
+`binst-decoder` defines a type `BitcoinIdentity` for the entities of its model. The decoder currently outputs changes of contract fields and creates neither entities nor values of this type. The type collects the identifiers by which an entity may be known on different networks.
 
 ```rust
 pub struct BitcoinIdentity {

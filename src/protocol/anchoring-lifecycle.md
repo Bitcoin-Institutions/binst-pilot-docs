@@ -22,7 +22,7 @@ The protocol does not prescribe a depth. Six confirmations is the customary figu
 | Anchored, unmatched | It resolves, but the steps stored in the contract differ from the definition's |
 | Anchored, matched | It resolves and the steps are the same |
 
-The contract does not distinguish these states; a reader must establish them. The application currently looks instances up by the definition's ID and does not compare the steps. An *anchored, unmatched* instance can therefore be displayed under a definition with which it does not agree.
+The contract does not distinguish these states; a reader must establish them. The application currently looks instances up by the definition's ID and does not compare the steps, and it labels the contract's records with the definition's step names. An *anchored, unmatched* instance can therefore be displayed under a definition with which it does not agree.
 
 *Anchored, matched* does not imply that the institution authorised the instance. See relation 3 in the [System Model](./architecture.md#relations-that-are-checked-and-relations-that-are-not).
 

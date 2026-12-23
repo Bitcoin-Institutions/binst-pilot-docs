@@ -12,7 +12,7 @@
 
 Citrea testnet publishes to Bitcoin testnet4. Citrea's mainnet has chain ID 4114. BINST is not deployed on it.
 
-Arkade and the Lightning-based step types are tested on signet or Mutinynet, which are different networks from testnet4. A payment made there cannot be verified by Citrea's Bitcoin light client.
+Arkade and the Lightning-based step types are intended for signet or Mutinynet, which are different networks from testnet4. A payment made there cannot be verified by Citrea's Bitcoin light client.
 
 ## BINST contracts on Citrea testnet
 
@@ -34,6 +34,7 @@ Arkade and the Lightning-based step types are tested on signet or Mutinynet, whi
 Citrea executes the rules of Ethereum's Prague upgrade with [documented differences](https://github.com/chainwayxyz/citrea/blob/nightly/docs/eth-mainnet-evm-differences.md) (consulted on 23 December 2026). Those relevant to contract authors are:
 
 - no blob transactions, and no point-evaluation precompile at `0x0A`;
+- no BLS12-381 precompiles (EIP-2537, `0x0B` to `0x11`);
 - EIP-2935 and EIP-7002 are not implemented;
 - an additional precompile for BIP-340 signatures, and one for secp256r1;
 - a fee component for publishing state differences to Bitcoin.

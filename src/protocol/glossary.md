@@ -14,7 +14,7 @@ The terms below have one meaning throughout the book. Where an earlier document 
 
 **Holder.** The party able to spend the unspent output that carries the institution's inscription. The holder controls the institution. This is a fact about the current state of the UTXO set.
 
-**Declared admin key.** The value of the field `admin` in the institution's body. It is a statement made when the institution was inscribed and does not change. It coincides with the holder's key only for as long as the inscription has not moved, and its correctness is not proved by the inscription itself.
+**Declared admin key.** The value of the field `admin` in the institution's body. It is a statement made when the institution was inscribed and does not change. It coincides with the holder's key only for as long as the inscription has not moved, and since 17 November 2026 the inscription contains no proof that the key consented.
 
 **Member, role.** A public key to which the institution's bound issuer key has awarded a role. See [Membership and Roles](./flow-membership.md).
 
@@ -32,7 +32,7 @@ The terms below have one meaning throughout the book. Where an earlier document 
 
 **Verified child.** A child for which both conditions hold, as reported by an Ordinals indexer. **Declared child:** an inscription whose body names an institution but which does not satisfy the parent-child rule.
 
-**Reveal key.** The key that signs the commit output's script path. Since November 2026 it is generated for one inscription only and is unrelated to the holder's key.
+**Reveal key.** The key that signs the commit output's script path. In the web application since November 2026, it is generated for one inscription only and is unrelated to the holder's key. Before that, and still in the library `binst-btc`, it is the key named in `admin`.
 
 **Spending policy.** A set of conditions for spending the output that carries an inscription. **Vault address:** an address declared in an institution's body. In the pilot the two are distinct: the inscription is not held at the vault address.
 

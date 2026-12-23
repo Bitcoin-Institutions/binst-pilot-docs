@@ -25,7 +25,7 @@ This page is the reference for every statement about status in the book. Where a
 | `process_template` v1, citing the step catalog | Experimental | none | Schema and application support, unit tests; none inscribed that this edition could confirm |
 | Parent-child provenance | Implemented | testnet4 | The transaction above |
 | One-time reveal key | Implemented | regtest, testnet4 | Regression test on regtest with Bitcoin Core as signer; a testnet4 run is recorded by the project (reveals in blocks 164,634 and 164,679) |
-| `process_instance`, `step_execution`, `state_digest` inscriptions | Specified | none | Schema and parser only |
+| `process_instance`, `step_execution`, `state_digest` inscriptions | Specified | none | Schema and parser. A script can print the `ord` command for a `process_instance`; none is used |
 | Spending policy for the inscription output (delay and committee) | Specified | none | The policy compiles to a descriptor (unit tests). No transaction uses it |
 | Declared `vault` address | Implemented as a declaration | testnet4 | A field in the institution body. It does not protect the inscription |
 | Runes membership token | Superseded | none | Optional field `membership_rune` in the schema; no code issues or reads a Rune |
@@ -58,7 +58,7 @@ This page is the reference for every statement about status in the book. Where a
 | `binst-inscription` (envelope and body parser) | Implemented | Unit tests |
 | `binst-btc` (transaction builder) | Implemented, with a known defect on `main` | [Commit and Reveal](../bitcoin/mempool-consolidation.md#position-of-the-parent) |
 | `citrea-decoder` (Citrea data on Bitcoin) | Implemented for the RISC Zero proof format | Citrea replaced that format in November 2026. See [L2 Data on Bitcoin](../bitcoin/batch-proofs.md#change-of-proof-system-november-2026) |
-| `binst-decoder` (L2 state to entities) | Implemented for the superseded contracts only | It has no storage layout for `BINSTProcess` |
+| `binst-decoder` (L2 state differences to contract fields) | Implemented for the superseded contracts only | It has no storage layout for `BINSTProcess` |
 | Verification of validity proofs | Not implemented | The decoder extracts a proof's public output; it does not check the proof |
 
 ## Properties

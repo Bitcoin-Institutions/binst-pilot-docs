@@ -38,7 +38,7 @@ A transfer of an institution with a separate fee input is a transaction of two i
 
 ## Amounts held in outputs
 
-Each inscription holds 546 sat. The amount is not spent and is returned when the output is used, although recovering it costs more than its value at all but the lowest rates.
+Each inscription holds 546 sat. The amount is not spent and is returned when the output is used, although spending it costs 57.5 vB, which exceeds its value at rates above about 9.5 sat/vB.
 
 ## Cost on the L2
 

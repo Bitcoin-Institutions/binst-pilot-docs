@@ -20,7 +20,7 @@ The current application is [`binst-next`](https://github.com/Bitcoin-Institution
 
 ## Signing
 
-The application holds no long-term key of the user. It uses two kinds of account:
+Apart from the Arkade prototype, the application holds no long-term key of the user. It uses two kinds of account:
 
 | Network | Request | Signers |
 |---|---|---|
@@ -29,14 +29,14 @@ The application holds no long-term key of the user. It uses two kinds of account
 
 In *sign elsewhere* mode the user imports an account descriptor. The application prepares the PSBT and transfers it by file, text or a sequence of QR codes. The signed result returns by the same means. The application checks that the returned transaction is the one it sent. This mode allows hardware wallets and wallets on another device, and shows the user the transaction outside the web page.
 
-The page itself signs one kind of input: the one that spends a commit output, with the [one-time key](../bitcoin/mempool-consolidation.md) generated for the inscription.
+On Bitcoin, the page itself signs one kind of input: the one that spends a commit output, with the [one-time key](../bitcoin/mempool-consolidation.md) generated for the inscription. In the Arkade prototype it signs signet transactions with the stored key described below.
 
 ## Keys stored in the browser
 
 | Key | Purpose | Exposure |
 |---|---|---|
 | One-time reveal key | Recovery of a commit output | Unencrypted in local storage until the reveal is confirmed. It controls the reveal fee plus 546 sat |
-| Arkade keys | The signet prototype | In the browser |
+| Arkade recovery phrase, one per institution | The signet prototype | Unencrypted in local storage, without expiry. It controls signet coins and role tokens |
 
 ## Data sources
 
@@ -45,7 +45,7 @@ The page itself signs one kind of input: the one that spends a commit output, wi
 | Inscriptions, holders, parents | UniSat API, through the application's proxy | `ord` |
 | Unspent outputs, broadcast | mempool.space | esplora or mempool |
 | L2 state | Citrea's public RPC | Any Citrea RPC |
-| Roles | Three public Nostr relays | Not in the current version |
+| Roles | Three public Nostr relays | Not in *Settings*. Only by editing an entry in local storage, which is intended for tests |
 
 The application displays what the sources report. It verifies signatures on role events and evidence. It does not verify Bitcoin block headers or inclusion proofs for inscriptions, or the state reported by the Citrea node.
 
@@ -57,7 +57,7 @@ The application displays what the sources report. It verifies signatures on role
 4. For each definition, the instances that cite it, from the factory.
 5. The state of each instance. At most 24 instances are read per definition.
 
-Each stage reports its own failure, so that a missing part is not mistaken for an empty one.
+Each stage reports a failure of its main query. An individual definition or instance that cannot be read, or a failed search of a secondary address, is omitted without notice, so a list may be incomplete.
 
 ## Local execution
 

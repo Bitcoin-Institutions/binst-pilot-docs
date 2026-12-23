@@ -1,6 +1,6 @@
 # Operations and Where They Are Recorded
 
-Each operation is recorded by one kind of transaction or signed message. The table lists all operations of the pilot.
+Each operation is recorded by one kind of transaction or signed message. The table lists the main operations of the pilot.
 
 | Operation | Recorded in | Signed by | Paid by | Status |
 |---|---|---|---|---|
@@ -9,6 +9,7 @@ Each operation is recorded by one kind of transaction or signed message. The tab
 | Transfer an institution | Bitcoin: one transaction | The holder's wallet | The holder | Possible with any wallet that manages inscriptions; no dedicated function in the application |
 | Create an instance | L2: `createInstance` | Any EVM account | The caller | Implemented |
 | Execute a step | L2: `executeStep` | Any EVM account | The caller | Implemented |
+| Execute a step with a payment | L2: `executeStepWithPayment` | Any EVM account | The caller | Implemented. The amount [cannot be withdrawn](./flow-process-execution.md) |
 | Bind an issuer key | Nostr event with a BIP-322 signature | The holder's Bitcoin key and the issuer's Nostr key | Not applicable | Experimental |
 | Define, award or revoke a role | Nostr event | The issuer's Nostr key | Not applicable | Experimental |
 
@@ -34,6 +35,6 @@ These transactions contain no BINST identifier. Finding the data of a given inst
 | Which instances cite a definition? | Factory contract | Citrea's public RPC | Own Citrea node |
 | What is the state of an instance? | Instance contract | Citrea's public RPC | Own Citrea node |
 | Is the L2 block committed or proven? | Citrea RPC | Citrea's public RPC | Own Citrea full node |
-| Who has a role? | Nostr relays | Three public relays | Other relays; own relay |
+| Who has a role? | Nostr relays | Three public relays | Any Nostr client with other relays |
 
 Reading requires no wallet and costs nothing beyond access to the source.

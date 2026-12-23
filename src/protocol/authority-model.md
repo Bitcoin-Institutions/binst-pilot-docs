@@ -29,7 +29,7 @@ The holder therefore controls identity and definitions, and does not control exe
 
 The institution's body contains `admin`, a 32-byte x-only public key. The field has three limits.
 
-1. **It is not proved.** Since November 2026 the reveal is signed by a one-time key generated in the page, not by the key in `admin`. The commit is funded by a wallet, but nothing in the inscription shows that the declared key consented. An institution can be inscribed with another party's key.
+1. **It is not proved for new inscriptions.** Since 17 November 2026 the reveal is signed by a one-time key generated in the page, not by the key in `admin`. The commit is funded by a wallet, but nothing in the inscription shows that the declared key consented. An institution can be inscribed with another party's key. In earlier inscriptions made with the application, the reveal carries a signature by the key in the script leaf, which a reader can compare with `admin`.
 2. **It does not follow transfers.** After the inscription moves, `admin` still names the original key.
 3. **It is not consulted for control.** The application determines the holder from the output. It uses `admin` to derive an address at which to look for definitions.
 

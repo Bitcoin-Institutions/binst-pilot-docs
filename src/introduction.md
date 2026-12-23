@@ -33,7 +33,7 @@ As of 23 December 2026:
 - **P5, P8 and P9 are met in part.** A reader can run an Ordinals indexer, but the application uses a third-party one by default. L2 execution is recorded and its commitments reach Bitcoin, but no BINST tool verifies the validity proofs. Identity and definitions are independent of the L2; execution state is not.
 - **P6 is experimental.** Roles are signed statements bound to the institution's holder. The application displays them; no contract enforces them.
 - **P7 is not met.** Any address can execute a step of any instance.
-- **P10 is not met**, and cannot be with the output types available on Bitcoin today.
+- **P10 is not met.** The pilot holds inscriptions in Taproot outputs, whose public keys are visible. No output type available on Bitcoin today gives full protection.
 
 [Status of the Components](./protocol/status.md) gives the evidence for each entry. [Limitations and Open Questions](./protocol/open-questions.md) collects what remains to be resolved.
 
